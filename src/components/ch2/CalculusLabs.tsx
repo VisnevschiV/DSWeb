@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { Play, RotateCcw } from 'lucide-react';
 import { MathFormula } from '../Math';
 
 /* ══════════════════════════════════════════════════════════════════
    LAB 4: Differentiability, Extrema & Concavity Explorer (2.2.2–2.2.4)
+   Blue = function f(x) · Green = smooth tangent / min / convex · Red = kink / max / concave down
    ══════════════════════════════════════════════════════════════════ */
 interface FnSpec {
   id: string;
@@ -14,7 +14,7 @@ interface FnSpec {
   yMin: number;
   yMax: number;
   fn: (x: number) => number;
-  df: (x: number) => number | null; // null at non-differentiable kink
+  df: (x: number) => number | null;
   d2f: (x: number) => number | null;
   kinkInfo?: { x: number; leftSlope: number; rightSlope: number };
   presets: { label: string; x: number }[];
@@ -33,9 +33,9 @@ const CALC_FUNCTIONS: FnSpec[] = [
     df: (x) => 3 * x ** 2 - 12 * x + 9,
     d2f: (x) => 6 * x - 12,
     presets: [
-      { label: 'Max (x=1)', x: 1 },
-      { label: 'Inflection (x=2)', x: 2 },
-      { label: 'Min (x=3)', x: 3 },
+      { label: 'Max (x = 1)', x: 1 },
+      { label: 'Inflection (x = 2)', x: 2 },
+      { label: 'Min (x = 3)', x: 3 },
     ],
   },
   {
@@ -52,7 +52,7 @@ const CALC_FUNCTIONS: FnSpec[] = [
     kinkInfo: { x: 0, leftSlope: 0, rightSlope: 1 },
     presets: [
       { label: 'x = −1', x: -1 },
-      { label: 'Kink (x=0)', x: 0 },
+      { label: 'Kink (x = 0)', x: 0 },
       { label: 'x = 1', x: 1 },
     ],
   },
@@ -70,14 +70,14 @@ const CALC_FUNCTIONS: FnSpec[] = [
     kinkInfo: { x: 0, leftSlope: -1, rightSlope: 1 },
     presets: [
       { label: 'x = −1', x: -1 },
-      { label: 'Kink (x=0)', x: 0 },
+      { label: 'Kink (x = 0)', x: 0 },
       { label: 'x = 1', x: 1 },
     ],
   },
   {
     id: 'smoothrelu',
     label: 'Smooth ReLU (Ex. 2.14)',
-    tex: 'f(x) = (\\max(0, 1-x))^2',
+    tex: 'f(x) = (\\max(0, 1 - x))^2',
     xMin: -1.2,
     xMax: 2.5,
     yMin: -0.4,
@@ -87,7 +87,7 @@ const CALC_FUNCTIONS: FnSpec[] = [
     d2f: (x) => (Math.abs(x - 1) < 0.04 ? null : x < 1 ? 2 : 0),
     presets: [
       { label: 'x = 0', x: 0 },
-      { label: 'Join (x=1, smooth!)', x: 1 },
+      { label: 'Join (x = 1, smooth)', x: 1 },
       { label: 'x = 1.8', x: 1.8 },
     ],
   },
@@ -110,7 +110,7 @@ const CALC_FUNCTIONS: FnSpec[] = [
     },
     presets: [
       { label: 'x = −2', x: -2 },
-      { label: 'Inflection (x=0)', x: 0 },
+      { label: 'Inflection (x = 0)', x: 0 },
       { label: 'x = 2', x: 2 },
     ],
   },
@@ -118,7 +118,7 @@ const CALC_FUNCTIONS: FnSpec[] = [
 
 export function DerivativeConcavityLab() {
   const [fnId, setFnId] = useState('cubic215');
-  const [x0, setX0] = useState(1.0);
+  const [x0, setX0] = useState(3.0);
 
   const spec = CALC_FUNCTIONS.find((f) => f.id === fnId) ?? CALC_FUNCTIONS[0];
   const y0 = spec.fn(x0);
@@ -138,41 +138,50 @@ export function DerivativeConcavityLab() {
     curvePts.push(`${i === 0 ? 'M' : 'L'} ${sx(x).toFixed(1)} ${sy(y).toFixed(1)}`);
   }
 
-  let verdict = { label: 'Smooth', cls: 'blue' };
+  let verdictText = 'Smooth';
+  let verdictCls = 'gn-blue';
   if (slope === null) {
-    verdict = { label: 'Not Differentiable (left ≠ right limit)', cls: 'coral' };
+    verdictText = 'Not differentiable (left ≠ right limit)';
+    verdictCls = 'gn-red';
   } else if (Math.abs(slope) < 0.08 && curv !== null) {
-    if (curv > 0.08) verdict = { label: "Local Minimum (f'=0, f''>0)", cls: 'teal' };
-    else if (curv < -0.08) verdict = { label: "Local Maximum (f'=0, f''<0)", cls: 'amber' };
-    else verdict = { label: "Stationary / Flat (f'=0)", cls: 'blue' };
+    if (curv > 0.08) {
+      verdictText = "Local minimum (f' = 0, f'' > 0)";
+      verdictCls = 'gn-green';
+    } else if (curv < -0.08) {
+      verdictText = "Local maximum (f' = 0, f'' < 0)";
+      verdictCls = 'gn-red';
+    } else {
+      verdictText = "Stationary point (f' = 0)";
+      verdictCls = 'gn-blue';
+    }
   } else if (curv !== null && Math.abs(curv) < 0.08 && spec.id !== 'relu' && spec.id !== 'abs') {
-    verdict = { label: "Inflection Point (f''=0)", cls: 'violet' };
+    verdictText = "Inflection point (f'' = 0)";
+    verdictCls = 'gn-blue';
   } else if (curv !== null && curv > 0) {
-    verdict = { label: "Convex / Concave Up (f'' > 0)", cls: 'teal' };
+    verdictText = "Convex / concave up (f'' > 0)";
+    verdictCls = 'gn-green';
   } else if (curv !== null && curv < 0) {
-    verdict = { label: "Concave Down (f'' < 0)", cls: 'amber' };
+    verdictText = "Concave down (f'' < 0)";
+    verdictCls = 'gn-red';
   }
 
   const tangentSpan = (spec.xMax - spec.xMin) * 0.18;
 
   return (
-    <div className="plot-card">
-      <div className="plot-header">
-        <div>
-          <h3 className="plot-title">Interactive Lab · Differentiability, Extrema &amp; Concavity</h3>
-          <p style={{ fontSize: '0.82rem', margin: '0.2rem 0 0' }}>
-            Pick a function from Chapter 2 &amp; slide <MathFormula tex="x_0" /> to inspect its tangent slope{' '}
-            <MathFormula tex="f'(x_0)" /> and curvature <MathFormula tex="f''(x_0)" />. Compare sharp kinks (ReLU, <MathFormula tex="|x|" />) against smooth curves!
-          </p>
-        </div>
-        <span className={`badge ${verdict.cls}`}>{verdict.label}</span>
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">Interactive · Tangent slope, kinks &amp; concavity</span>
+        <span className={verdictCls} style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+          {verdictText}
+        </span>
       </div>
 
-      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+      <div className="gn-btn-row">
         {CALC_FUNCTIONS.map((f) => (
           <button
             key={f.id}
-            className={`mini-btn ${f.id === fnId ? 'active' : ''}`}
+            type="button"
+            className={`gn-link-btn ${f.id === fnId ? 'active' : ''}`}
             onClick={() => {
               setFnId(f.id);
               setX0(f.presets[1]?.x ?? 0);
@@ -183,15 +192,14 @@ export function DerivativeConcavityLab() {
         ))}
       </div>
 
-      <div className="grid-2" style={{ alignItems: 'center' }}>
-        <div className="plot-svg-wrap">
-          <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Function, tangent line, and concavity">
+      <div className="gn-plots-grid" style={{ alignItems: 'center', gap: '1.4rem' }}>
+        <div className="gn-plot-frame">
+          <svg viewBox={`0 0 ${W} ${H}`} style={{ cursor: 'default' }} role="img" aria-label="Function, tangent line, and concavity">
             <defs>
-              <clipPath id="calc-clip">
+              <clipPath id="gn-calc-clip">
                 <rect x={PAD.l} y={PAD.t} width={W - PAD.l - PAD.r} height={H - PAD.t - PAD.b} />
               </clipPath>
             </defs>
-            {/* Axes */}
             {spec.yMin <= 0 && spec.yMax >= 0 && (
               <line x1={PAD.l} y1={sy(0)} x2={W - PAD.r} y2={sy(0)} stroke="var(--border-strong)" strokeWidth={1.1} />
             )}
@@ -199,19 +207,19 @@ export function DerivativeConcavityLab() {
               <line x1={sx(0)} y1={PAD.t} x2={sx(0)} y2={H - PAD.b} stroke="var(--border-strong)" strokeWidth={1.1} />
             )}
 
-            <g clipPath="url(#calc-clip)">
-              {/* Curve */}
-              <path d={curvePts.join(' ')} fill="none" stroke="var(--accent)" strokeWidth={2.5} />
+            <g clipPath="url(#gn-calc-clip)">
+              {/* Blue curve f(x) */}
+              <path d={curvePts.join(' ')} fill="none" stroke="var(--gn-blue)" strokeWidth={2.5} />
 
-              {/* Tangent line OR two conflicting one-sided slopes */}
+              {/* Green smooth tangent OR conflicting red/green one-sided slopes */}
               {slope !== null ? (
                 <line
                   x1={sx(x0 - tangentSpan)}
                   y1={sy(y0 - slope * tangentSpan)}
                   x2={sx(x0 + tangentSpan)}
                   y2={sy(y0 + slope * tangentSpan)}
-                  stroke="var(--amber)"
-                  strokeWidth={2.1}
+                  stroke="var(--gn-green)"
+                  strokeWidth={2.3}
                 />
               ) : spec.kinkInfo ? (
                 <g>
@@ -220,8 +228,8 @@ export function DerivativeConcavityLab() {
                     y1={sy(y0 - spec.kinkInfo.leftSlope * tangentSpan)}
                     x2={sx(x0)}
                     y2={sy(y0)}
-                    stroke="var(--coral)"
-                    strokeWidth={2.2}
+                    stroke="var(--gn-red)"
+                    strokeWidth={2.3}
                     strokeDasharray="4 2"
                   />
                   <line
@@ -229,28 +237,34 @@ export function DerivativeConcavityLab() {
                     y1={sy(y0)}
                     x2={sx(x0 + tangentSpan)}
                     y2={sy(y0 + spec.kinkInfo.rightSlope * tangentSpan)}
-                    stroke="var(--teal)"
-                    strokeWidth={2.2}
+                    stroke="var(--gn-green)"
+                    strokeWidth={2.3}
                     strokeDasharray="4 2"
                   />
                 </g>
               ) : null}
 
-              {/* Point cursor */}
-              <line x1={sx(x0)} y1={PAD.t} x2={sx(x0)} y2={H - PAD.b} stroke="var(--border-strong)" strokeDasharray="3 3" />
-              <circle cx={sx(x0)} cy={sy(y0)} r={5.2} fill="var(--amber)" stroke="var(--surface)" strokeWidth={2} />
+              <line x1={sx(x0)} y1={PAD.t} x2={sx(x0)} y2={H - PAD.b} stroke="var(--gn-rule)" strokeDasharray="3 3" />
+              <circle
+                cx={sx(x0)}
+                cy={sy(y0)}
+                r={5.2}
+                fill={slope === null ? 'var(--gn-red)' : 'var(--gn-green)'}
+                stroke="var(--surface)"
+                strokeWidth={2}
+              />
             </g>
           </svg>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-          <div className="plot-formula">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+          <div className="gn-blue">
             <MathFormula tex={spec.tex} />
           </div>
 
-          <div className="query-bar">
-            <label className="slider-label" style={{ minWidth: 150 }}>
-              <span>x₀</span>
+          <div className="gn-controls-quiet">
+            <label className="gn-slider-row">
+              <span>Point x₀</span>
               <input
                 type="range"
                 min={spec.xMin + 0.1}
@@ -259,35 +273,34 @@ export function DerivativeConcavityLab() {
                 value={x0}
                 onChange={(e) => setX0(Number(e.target.value))}
               />
-              <span className="mono-val">{x0.toFixed(2)}</span>
+              <span className="gn-slider-val">{x0.toFixed(2)}</span>
             </label>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+          <div className="gn-btn-row">
             {spec.presets.map((p) => (
-              <button key={p.label} className="mini-btn" onClick={() => setX0(p.x)}>
+              <button key={p.label} type="button" className="gn-link-btn" onClick={() => setX0(p.x)}>
                 {p.label}
               </button>
             ))}
           </div>
 
-          <div className="algo-box" style={{ lineHeight: 1.75 }}>
+          <div className="gn-readout">
             <div>
-              f({x0.toFixed(2)}) = <strong>{y0.toFixed(3)}</strong>
+              <span className="gn-blue">f({x0.toFixed(2)})</span> = <strong>{y0.toFixed(3)}</strong>
             </div>
             <div>
-              f&apos;({x0.toFixed(2)}) ={' '}
+              <span className={slope === null ? 'gn-red' : 'gn-green'}>f&apos;({x0.toFixed(2)})</span> ={' '}
               {slope !== null ? (
-                <strong>{slope.toFixed(3)}</strong>
+                <strong className="gn-green">{slope.toFixed(3)}</strong>
               ) : (
-                <strong style={{ color: 'var(--coral)' }}>
-                  undefined (left={spec.kinkInfo?.leftSlope}, right={spec.kinkInfo?.rightSlope})
+                <strong className="gn-red">
+                  undefined (left = {spec.kinkInfo?.leftSlope}, right = {spec.kinkInfo?.rightSlope})
                 </strong>
               )}
             </div>
             <div>
-              f&apos;&apos;({x0.toFixed(2)}) ={' '}
-              <strong>{curv !== null ? curv.toFixed(3) : 'undefined'}</strong>
+              f&apos;&apos;({x0.toFixed(2)}) = <strong>{curv !== null ? curv.toFixed(3) : 'undefined'}</strong>
             </div>
           </div>
         </div>
@@ -297,7 +310,8 @@ export function DerivativeConcavityLab() {
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   LAB 5: 2D Gradient, Steepest Descent Animation & Hessian (2.2.5)
+   LAB 5: 2D Gradient (Steepest Ascent/Descent) & Hessian (2.2.5)
+   Red = +∇f (steepest ascent) · Green = −∇f (steepest descent & path)
    ══════════════════════════════════════════════════════════════════ */
 interface SurfSpec {
   id: string;
@@ -385,18 +399,18 @@ export function GradientDescent2DLab() {
     let steps = 0;
     timerRef.current = window.setInterval(() => {
       const [gx, gy] = surf.grad(cur[0], cur[1]);
-      const gnorm = Math.hypot(gx, gy);
-      if (gnorm < 0.03 || steps >= 28) {
+      if (Math.hypot(gx, gy) < 0.03 || steps >= 28) {
         stopTimer();
         return;
       }
-      const nx = Math.max(-2.7, Math.min(2.7, cur[0] - surf.lr * gx));
-      const ny = Math.max(-2.7, Math.min(2.7, cur[1] - surf.lr * gy));
-      cur = [nx, ny];
+      cur = [
+        Math.max(-2.7, Math.min(2.7, cur[0] - surf.lr * gx)),
+        Math.max(-2.7, Math.min(2.7, cur[1] - surf.lr * gy)),
+      ];
       steps++;
       setPt(cur);
       setTrail((prev) => [...prev, cur]);
-    }, 95);
+    }, 90);
   };
 
   const S = 250;
@@ -421,54 +435,46 @@ export function GradientDescent2DLab() {
   const gNorm = Math.hypot(gx, gy);
   const scaleArrow = gNorm > 1e-6 ? Math.min(0.95, 0.35 + gNorm * 0.1) / gNorm : 0;
   const Hmat = surf.hess(pt[0], pt[1]);
-
-  // Background heatmap tiles (16x16 lightweight SVG grid)
   const cells = 15;
   const tileStep = (2 * R) / cells;
   const tileW = (S - 28) / cells;
 
   return (
-    <div className="plot-card">
-      <div className="plot-header">
-        <div>
-          <h3 className="plot-title">Interactive Lab · Gradient (Steepest Ascent/Descent) &amp; Hessian</h3>
-          <p style={{ fontSize: '0.82rem', margin: '0.2rem 0 0' }}>
-            Click anywhere to evaluate <MathFormula tex="\nabla f" /> (coral = steepest ascent) and{' '}
-            <MathFormula tex="-\nabla f" /> (teal = steepest descent), then hit <strong>Roll Downhill</strong> to animate gradient descent!
-          </p>
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">Interactive · Steepest ascent (+∇f) vs. descent (−∇f)</span>
+        <div className="gn-btn-row">
+          {SURFACES.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className={`gn-link-btn ${s.id === surfId ? 'active' : ''}`}
+              onClick={() => switchSurface(s.id)}
+            >
+              {s.label}
+            </button>
+          ))}
         </div>
-        <span className="badge teal">2.2.5</span>
       </div>
 
-      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-        {SURFACES.map((s) => (
-          <button key={s.id} className={`mini-btn ${s.id === surfId ? 'active' : ''}`} onClick={() => switchSurface(s.id)}>
-            {s.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid-2" style={{ alignItems: 'center' }}>
-        <div>
-          <div className="plot-svg-wrap interactive" style={{ maxWidth: 300, margin: '0 auto' }}>
-            <svg viewBox={`0 0 ${S} ${S}`} width="100%" onClick={handleClick} role="img" aria-label="2D Gradient and Descent Contours">
+      <div className="gn-plots-grid" style={{ alignItems: 'center', gap: '1.4rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <div className="gn-plot-frame" style={{ maxWidth: 280, width: '100%', margin: '0 auto' }}>
+            <svg viewBox={`0 0 ${S} ${S}`} onClick={handleClick} role="img" aria-label="2D gradient descent contour map">
               <defs>
-                <marker id="g-up" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--coral)" />
+                <marker id="gn-g-up" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--gn-red)" />
                 </marker>
-                <marker id="g-dn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--teal)" />
+                <marker id="gn-g-dn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--gn-green)" />
                 </marker>
               </defs>
 
-              {/* Soft contour heatmap */}
               {Array.from({ length: cells }, (_, ix) =>
                 Array.from({ length: cells }, (_, iy) => {
                   const cx = -R + (ix + 0.5) * tileStep;
                   const cy = R - (iy + 0.5) * tileStep;
-                  const val = surf.f(cx, cy);
-                  const norm = Math.tanh(val / 8); // -1 .. 1
-                  const fill = norm >= 0 ? 'var(--accent)' : 'var(--teal)';
+                  const norm = Math.tanh(surf.f(cx, cy) / 8);
                   return (
                     <rect
                       key={`${ix}-${iy}`}
@@ -476,28 +482,26 @@ export function GradientDescent2DLab() {
                       y={14 + iy * tileW}
                       width={tileW + 0.5}
                       height={tileW + 0.5}
-                      fill={fill}
-                      opacity={0.04 + Math.abs(norm) * 0.22}
+                      fill={norm >= 0 ? 'var(--gn-blue)' : 'var(--gn-green)'}
+                      opacity={0.04 + Math.abs(norm) * 0.2}
                     />
                   );
                 })
               )}
 
-              {/* Axes */}
               <line x1={14} y1={sy(0)} x2={S - 14} y2={sy(0)} stroke="var(--border-strong)" strokeDasharray="3 3" />
               <line x1={sx(0)} y1={14} x2={sx(0)} y2={S - 14} stroke="var(--border-strong)" strokeDasharray="3 3" />
 
-              {/* Descent trail */}
               {trail.length > 1 && (
                 <polyline
                   fill="none"
-                  stroke="var(--amber)"
+                  stroke="var(--gn-green)"
                   strokeWidth={2}
+                  strokeDasharray="3 2"
                   points={trail.map(([tx, ty]) => `${sx(tx).toFixed(1)},${sy(ty).toFixed(1)}`).join(' ')}
                 />
               )}
 
-              {/* +Gradient (steepest ascent, coral) & -Gradient (steepest descent, teal) */}
               {gNorm > 1e-4 && (
                 <>
                   <line
@@ -505,86 +509,85 @@ export function GradientDescent2DLab() {
                     y1={sy(pt[1])}
                     x2={sx(pt[0] + gx * scaleArrow)}
                     y2={sy(pt[1] + gy * scaleArrow)}
-                    stroke="var(--coral)"
+                    stroke="var(--gn-red)"
                     strokeWidth={2.2}
-                    markerEnd="url(#g-up)"
+                    markerEnd="url(#gn-g-up)"
                   />
                   <line
                     x1={sx(pt[0])}
                     y1={sy(pt[1])}
                     x2={sx(pt[0] - gx * scaleArrow)}
                     y2={sy(pt[1] - gy * scaleArrow)}
-                    stroke="var(--teal)"
-                    strokeWidth={2.4}
-                    markerEnd="url(#g-dn)"
+                    stroke="var(--gn-green)"
+                    strokeWidth={2.5}
+                    markerEnd="url(#gn-g-dn)"
                   />
                 </>
               )}
 
-              <circle cx={sx(pt[0])} cy={sy(pt[1])} r={5.2} fill="var(--amber)" stroke="var(--surface)" strokeWidth={2} />
+              <circle cx={sx(pt[0])} cy={sy(pt[1])} r={5.2} fill="var(--gn-blue)" stroke="var(--surface)" strokeWidth={2} />
             </svg>
           </div>
 
-          <div className="plot-controls" style={{ marginTop: '0.55rem' }}>
-            <button className="icon-btn primary" onClick={runDescent} disabled={running}>
-              <Play size={13} /> Roll Downhill (−∇f)
+          <div className="gn-btn-row" style={{ justifyContent: 'center' }}>
+            <button type="button" className="gn-link-btn active" onClick={runDescent} disabled={running}>
+              Roll downhill (−∇f)
             </button>
             <button
-              className="mini-btn"
+              type="button"
+              className="gn-link-btn"
               onClick={() => {
                 stopTimer();
                 setPt(surf.initPt);
                 setTrail([surf.initPt]);
               }}
             >
-              <RotateCcw size={12} /> Reset
+              Reset
             </button>
           </div>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-          <div className="plot-formula">
+          <div className="gn-blue">
             <MathFormula tex={surf.tex} />
           </div>
 
-          <div className="query-bar">
-            <div className="query-input-group">
-              <span>a = (</span>
-              <input
-                type="number"
-                className="num-input"
-                style={{ width: 52 }}
-                step={0.2}
-                value={pt[0]}
-                onChange={(e) => {
-                  const nx = Number(e.target.value) || 0;
-                  setPt([nx, pt[1]]);
-                  setTrail([[nx, pt[1]]]);
-                }}
-              />
-              <span>,</span>
-              <input
-                type="number"
-                className="num-input"
-                style={{ width: 52 }}
-                step={0.2}
-                value={pt[1]}
-                onChange={(e) => {
-                  const ny = Number(e.target.value) || 0;
-                  setPt([pt[0], ny]);
-                  setTrail([[pt[0], ny]]);
-                }}
-              />
-              <span>)</span>
-            </div>
-            <span className="query-result">f(a) = {surf.f(pt[0], pt[1]).toFixed(2)}</span>
+          <div className="gn-inline-inputs">
+            <span className="gn-blue">a = (</span>
+            <input
+              type="number"
+              className="gn-num"
+              style={{ width: 52 }}
+              step={0.2}
+              value={pt[0]}
+              onChange={(e) => {
+                const nx = Number(e.target.value) || 0;
+                setPt([nx, pt[1]]);
+                setTrail([[nx, pt[1]]]);
+              }}
+            />
+            <span>,</span>
+            <input
+              type="number"
+              className="gn-num"
+              style={{ width: 52 }}
+              step={0.2}
+              value={pt[1]}
+              onChange={(e) => {
+                const ny = Number(e.target.value) || 0;
+                setPt([pt[0], ny]);
+                setTrail([[pt[0], ny]]);
+              }}
+            />
+            <span className="gn-blue">)</span>
+            <span>→ f(a) = <strong>{surf.f(pt[0], pt[1]).toFixed(2)}</strong></span>
           </div>
 
-          <div className="algo-box" style={{ lineHeight: 1.8 }}>
-            <div style={{ color: 'var(--coral)' }}>
-              ∇f(a) = [{gx.toFixed(2)}, {gy.toFixed(2)}]ᵀ &nbsp;(steepest ascent)
+          <div className="gn-readout">
+            <div className="gn-red">
+              +∇f(a) = [{gx.toFixed(2)}, {gy.toFixed(2)}]ᵀ &nbsp;(steepest ascent)
             </div>
-            <div style={{ color: 'var(--teal)' }}>
+            <div className="gn-green">
               −∇f(a) = [{(-gx).toFixed(2)}, {(-gy).toFixed(2)}]ᵀ &nbsp;(steepest descent)
             </div>
             <div>
@@ -593,11 +596,11 @@ export function GradientDescent2DLab() {
           </div>
 
           {surfId === 'ex15' && (
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-              <button className="mini-btn" onClick={() => { setPt([2, 3]); setTrail([[2, 3]]); }}>
+            <div className="gn-btn-row">
+              <button type="button" className="gn-link-btn" onClick={() => { setPt([2, 3]); setTrail([[2, 3]]); }}>
                 Ex. 1.5a: (2, 3)
               </button>
-              <button className="mini-btn" onClick={() => { setPt([0, 0]); setTrail([[0, 0]]); }}>
+              <button type="button" className="gn-link-btn" onClick={() => { setPt([0, 0]); setTrail([[0, 0]]); }}>
                 Ex. 1.5b: (0, 0)
               </button>
             </div>
@@ -610,23 +613,24 @@ export function GradientDescent2DLab() {
 
 /* ══════════════════════════════════════════════════════════════════
    LAB 6: Lagrange Multipliers Tangency Explorer (Ex. 2.21 / Fig 2.6)
+   Blue = contour of f(x,y) · Red = constraint g(x,y)=0 & ∇g · Green = ∇f & tangent optimum
    ══════════════════════════════════════════════════════════════════ */
 export function LagrangeMultiplierLab() {
-  // maximise f(x, y) = x^2 * y  subject to  g(x, y) = x^2 + y^2 - 1 = 0
-  // Optima at x = ±sqrt(2/3), y = sqrt(1/3) => theta ≈ 35.26° and 144.74°
   const [deg, setDeg] = useState(35.3);
   const rad = (deg * Math.PI) / 180;
   const x = Math.cos(rad);
   const y = Math.sin(rad);
   const fVal = x * x * y;
 
-  // Gradients: ∇f = (2xy, x^2), ∇g = (2x, 2y)
   const gradF: [number, number] = [2 * x * y, x * x];
   const gradG: [number, number] = [2 * x, 2 * y];
 
   const nf = Math.hypot(gradF[0], gradF[1]);
   const ng = Math.hypot(gradG[0], gradG[1]);
-  const cosAng = nf > 1e-6 && ng > 1e-6 ? Math.max(-1, Math.min(1, (gradF[0] * gradG[0] + gradF[1] * gradG[1]) / (nf * ng))) : 0;
+  const cosAng =
+    nf > 1e-6 && ng > 1e-6
+      ? Math.max(-1, Math.min(1, (gradF[0] * gradG[0] + gradF[1] * gradG[1]) / (nf * ng)))
+      : 0;
   const angBetween = (Math.acos(cosAng) * 180) / Math.PI;
   const isTangent = nf > 1e-4 && (angBetween < 3 || Math.abs(angBetween - 180) < 3);
   const lam = ng > 1e-6 ? (gradF[0] * gradG[0] + gradF[1] * gradG[1]) / (ng * ng) : 0;
@@ -637,7 +641,6 @@ export function LagrangeMultiplierLab() {
   const sy = (v: number) => S / 2 - (v / R) * (S / 2 - 16);
   const unitR = (1 / R) * (S / 2 - 16);
 
-  // Contour curve x^2 * y = fVal => y = fVal / x^2
   const buildContour = (signX: 1 | -1) => {
     if (Math.abs(fVal) < 0.015) return '';
     const d: string[] = [];
@@ -652,112 +655,102 @@ export function LagrangeMultiplierLab() {
   };
 
   return (
-    <div className="plot-card">
-      <div className="plot-header">
-        <div>
-          <h3 className="plot-title">Interactive Lab · Lagrange Multipliers (∇f = λ∇g)</h3>
-          <p style={{ fontSize: '0.82rem', margin: '0.2rem 0 0' }}>
-            Example 2.21: maximise <MathFormula tex="f(x,y) = x^2 y" /> on the unit circle{' '}
-            <MathFormula tex="g(x,y)=x^2+y^2-1=0" />. Slide around the circle until{' '}
-            <strong style={{ color: 'var(--accent)' }}>∇f</strong> and <strong style={{ color: 'var(--coral)' }}>∇g</strong> align!
-          </p>
-        </div>
-        <span className={`badge ${isTangent ? 'teal' : 'blue'}`}>
-          {isTangent ? 'Parallel! (∇f = λ∇g)' : `Angle: ${angBetween.toFixed(1)}°`}
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          Interactive · Ex. 2.21 (<MathFormula tex="\max x^2 y" /> on <MathFormula tex="x^2+y^2=1" />)
+        </span>
+        <span className={isTangent ? 'gn-green' : 'gn-blue'} style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+          {isTangent ? 'Tangent! ∇f = λ∇g' : `Angle(∇f, ∇g) = ${angBetween.toFixed(1)}°`}
         </span>
       </div>
 
-      <div className="grid-2" style={{ alignItems: 'center' }}>
-        <div className="plot-svg-wrap" style={{ maxWidth: 290, margin: '0 auto' }}>
-          <svg viewBox={`0 0 ${S} ${S}`} width="100%" role="img" aria-label="Lagrange multiplier contour tangency">
+      <div className="gn-plots-grid" style={{ alignItems: 'center', gap: '1.4rem' }}>
+        <div className="gn-plot-frame" style={{ maxWidth: 270, width: '100%', margin: '0 auto' }}>
+          <svg viewBox={`0 0 ${S} ${S}`} style={{ cursor: 'default' }} role="img" aria-label="Lagrange multiplier contour tangency">
             <defs>
-              <clipPath id="lag-clip">
+              <clipPath id="gn-lag-clip">
                 <rect x="0" y="0" width={S} height={S} />
               </clipPath>
-              <marker id="lf-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
+              <marker id="gn-lf-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--gn-green)" />
               </marker>
-              <marker id="lg-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--coral)" />
+              <marker id="gn-lg-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--gn-red)" />
               </marker>
             </defs>
-            <g clipPath="url(#lag-clip)">
-              <line x1={0} y1={sy(0)} x2={S} y2={sy(0)} stroke="var(--border)" strokeDasharray="3 3" />
-              <line x1={sx(0)} y1={0} x2={sx(0)} y2={S} stroke="var(--border)" strokeDasharray="3 3" />
+            <g clipPath="url(#gn-lag-clip)">
+              <line x1={0} y1={sy(0)} x2={S} y2={sy(0)} stroke="var(--gn-rule)" />
+              <line x1={sx(0)} y1={0} x2={sx(0)} y2={S} stroke="var(--gn-rule)" />
 
-              {/* Contour of f(x,y) = current value */}
-              <path d={buildContour(1)} fill="none" stroke="var(--accent)" strokeWidth={1.7} strokeDasharray={isTangent ? undefined : '4 3'} />
-              <path d={buildContour(-1)} fill="none" stroke="var(--accent)" strokeWidth={1.7} strokeDasharray={isTangent ? undefined : '4 3'} />
+              {/* Blue contour of f(x,y) */}
+              <path d={buildContour(1)} fill="none" stroke="var(--gn-blue)" strokeWidth={1.8} strokeDasharray={isTangent ? undefined : '4 3'} />
+              <path d={buildContour(-1)} fill="none" stroke="var(--gn-blue)" strokeWidth={1.8} strokeDasharray={isTangent ? undefined : '4 3'} />
 
-              {/* Constraint circle g(x,y) = 0 */}
-              <circle cx={S / 2} cy={S / 2} r={unitR} fill="none" stroke="var(--coral)" strokeWidth={2} />
+              {/* Red constraint circle g(x,y) = 0 */}
+              <circle cx={S / 2} cy={S / 2} r={unitR} fill="none" stroke="var(--gn-red)" strokeWidth={2.1} />
 
-              {/* ∇g vector (coral) */}
+              {/* Red ∇g */}
               <line
                 x1={sx(x)}
                 y1={sy(y)}
                 x2={sx(x + gradG[0] * 0.35)}
                 y2={sy(y + gradG[1] * 0.35)}
-                stroke="var(--coral)"
+                stroke="var(--gn-red)"
                 strokeWidth={2.2}
-                markerEnd="url(#lg-arr)"
+                markerEnd="url(#gn-lg-arr)"
               />
 
-              {/* ∇f vector (blue) */}
+              {/* Green ∇f */}
               {nf > 1e-4 && (
                 <line
                   x1={sx(x)}
                   y1={sy(y)}
                   x2={sx(x + gradF[0] * 0.55)}
                   y2={sy(y + gradF[1] * 0.55)}
-                  stroke="var(--accent)"
-                  strokeWidth={2.4}
-                  markerEnd="url(#lf-arr)"
+                  stroke="var(--gn-green)"
+                  strokeWidth={2.5}
+                  markerEnd="url(#gn-lf-arr)"
                 />
               )}
 
-              {/* Current point on circle */}
-              <circle cx={sx(x)} cy={sy(y)} r={5} fill="var(--amber)" stroke="var(--surface)" strokeWidth={2} />
+              <circle cx={sx(x)} cy={sy(y)} r={4.8} fill="var(--gn-blue)" stroke="var(--surface)" strokeWidth={2} />
             </g>
           </svg>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-          <div className="query-bar">
-            <label className="slider-label" style={{ minWidth: 160 }}>
-              <span>Angle θ on circle</span>
+          <div className="gn-controls-quiet">
+            <label className="gn-slider-row" style={{ gridTemplateColumns: '86px 1fr 56px' }}>
+              <span>Angle θ</span>
               <input type="range" min={0} max={360} step={0.5} value={deg} onChange={(e) => setDeg(Number(e.target.value))} />
-              <span className="mono-val">{deg.toFixed(1)}°</span>
+              <span className="gn-slider-val">{deg.toFixed(1)}°</span>
             </label>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-            <button className="mini-btn" onClick={() => setDeg(35.3)}>
-              Snap to Max (+√2/3, √1/3)
+          <div className="gn-btn-row">
+            <button type="button" className="gn-link-btn" onClick={() => setDeg(35.3)}>
+              Snap max (+√2/3, √1/3)
             </button>
-            <button className="mini-btn" onClick={() => setDeg(144.7)}>
-              Snap to Max (−√2/3, √1/3)
+            <button type="button" className="gn-link-btn" onClick={() => setDeg(144.7)}>
+              Snap max (−√2/3, √1/3)
             </button>
-            <button className="mini-btn" onClick={() => setDeg(215.3)}>
-              Snap to Min
+            <button type="button" className="gn-link-btn" onClick={() => setDeg(215.3)}>
+              Snap min
             </button>
           </div>
 
-          <div className="algo-box" style={{ lineHeight: 1.78 }}>
+          <div className="gn-readout">
             <div>
-              Point (x, y) = ({x.toFixed(2)}, {y.toFixed(2)}) &nbsp;→&nbsp; <strong>f(x,y) = {fVal.toFixed(3)}</strong>
+              (x, y) = ({x.toFixed(2)}, {y.toFixed(2)}) → <strong className="gn-blue">f(x,y) = {fVal.toFixed(3)}</strong>
             </div>
-            <div style={{ color: 'var(--accent)' }}>
-              ∇f = ({gradF[0].toFixed(2)}, {gradF[1].toFixed(2)})
-            </div>
-            <div style={{ color: 'var(--coral)' }}>
-              ∇g = ({gradG[0].toFixed(2)}, {gradG[1].toFixed(2)})
-            </div>
+            <div className="gn-green">∇f = ({gradF[0].toFixed(2)}, {gradF[1].toFixed(2)})</div>
+            <div className="gn-red">∇g = ({gradG[0].toFixed(2)}, {gradG[1].toFixed(2)})</div>
             <div>
               {isTangent ? (
-                <strong style={{ color: 'var(--teal)' }}>Tangent! λ ≈ {lam.toFixed(3)} (exact: ±1/√3 ≈ ±0.577)</strong>
+                <strong className="gn-green">Parallel! λ ≈ {lam.toFixed(3)} (±1/√3)</strong>
               ) : (
-                <span>Gradients not parallel yet — you can still increase f along the circle!</span>
+                <span>Not parallel yet — you can still increase f along the red circle.</span>
               )}
             </div>
           </div>

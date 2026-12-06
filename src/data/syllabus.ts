@@ -51,9 +51,9 @@ export const SYLLABUS: ChapterMeta[] = [
     id: 4,
     title: 'Basis Expansion & Kernels',
     part: 'Part II · Regression & Generalisation',
-    status: 'upcoming',
-    summary: 'Polynomial basis expansion, polynomial kernels, Radial Basis Function (RBF) kernels, and hyperparameter tuning.',
-    topics: ['Polynomial Basis Expansion', 'Polynomial Kernel', 'RBF Kernel', 'Choosing RBF Hyperparameters'],
+    status: 'ready',
+    summary: 'Polynomial basis expansion, O(D^p) feature explosion, kernel trick, polynomial & RBF kernels, and choosing centres & width γ.',
+    topics: ['Polynomial Basis Expansion', 'Kernel Trick & Polynomial Kernel', 'RBF Kernel & Infinite Space', 'Choosing Centres & Width γ'],
   },
   {
     id: 5,

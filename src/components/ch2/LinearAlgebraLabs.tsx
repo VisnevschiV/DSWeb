@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { Play, RotateCcw } from 'lucide-react';
 import { MathFormula } from '../Math';
 
 /* ══════════════════════════════════════════════════════════════════
-   LAB 1: Vector Norms (L1, L2, L∞) & Inner Product Playground
+   LAB 1: Vector Norms (ℓ₁, ℓ₂, ℓ∞) & Inner Product Playground
+   Color convention:
+     Blue  = input vector x & ℓ₂ unit circle
+     Green = second vector y & orthogonal/orthonormal state
+     Red   = ℓ₁ diamond / angle & mismatch warnings
    ══════════════════════════════════════════════════════════════════ */
 export function NormsAndDotLab() {
   const [vx, setVx] = useState<[number, number]>([2.0, 1.5]);
   const [vy, setVy] = useState<[number, number]>([2.2, -0.8]);
   const [activeTarget, setActiveTarget] = useState<'x' | 'y'>('x');
-  const [showBall, setShowBall] = useState<'l1' | 'l2' | 'linf' | 'all'>('all');
+  const [showBall, setShowBall] = useState<'all' | 'l1' | 'l2' | 'linf'>('all');
 
   const S = 260;
   const RANGE = 3.2;
@@ -25,12 +28,13 @@ export function NormsAndDotLab() {
   const ly2 = Math.hypot(vy[0], vy[1]);
 
   const dot = vx[0] * vy[0] + vx[1] * vy[1];
-  const cosTheta = l2 > 1e-6 && ly2 > 1e-6 ? Math.max(-1, Math.min(1, dot / (l2 * ly2))) : 0;
+  const cosTheta =
+    l2 > 1e-6 && ly2 > 1e-6 ? Math.max(-1, Math.min(1, dot / (l2 * ly2))) : 0;
   const angleDeg = (Math.acos(cosTheta) * 180) / Math.PI;
   const isOrthogonal = Math.abs(dot) < 0.08 && l2 > 0.1 && ly2 > 0.1;
-  const isOrthonormal = isOrthogonal && Math.abs(l2 - 1) < 0.08 && Math.abs(ly2 - 1) < 0.08;
+  const isOrthonormal =
+    isOrthogonal && Math.abs(l2 - 1) < 0.08 && Math.abs(ly2 - 1) < 0.08;
 
-  // Projection of x onto y
   const projScale = ly2 > 1e-6 ? dot / (ly2 * ly2) : 0;
   const proj: [number, number] = [vy[0] * projScale, vy[1] * projScale];
 
@@ -44,159 +48,171 @@ export function NormsAndDotLab() {
     else setVy([nx, ny]);
   };
 
-  const makeOrthogonal = () => {
-    setVx([1, 0]);
-    setVy([0, 1]);
-  };
-
   return (
-    <div className="plot-card">
-      <div className="plot-header">
-        <div>
-          <h3 className="plot-title">Interactive Lab · Norms &amp; Inner Product</h3>
-          <p style={{ fontSize: '0.82rem', margin: '0.2rem 0 0' }}>
-            Click the grid to move vector <strong style={{ color: 'var(--accent)' }}>x</strong> or{' '}
-            <strong style={{ color: 'var(--teal)' }}>y</strong>. Watch unit norm balls (radius 1) and live dot product{' '}
-            <MathFormula tex="\mathbf{x}\cdot\mathbf{y} = \|\mathbf{x}\|_2\|\mathbf{y}\|_2\cos\theta" />.
-          </p>
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">Interactive · Norms &amp; dot product</span>
+        <div className="gn-btn-row">
+          <button
+            type="button"
+            className={`gn-link-btn ${activeTarget === 'x' ? 'active' : ''}`}
+            onClick={() => setActiveTarget('x')}
+          >
+            Click moves x
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${activeTarget === 'y' ? 'active' : ''}`}
+            onClick={() => setActiveTarget('y')}
+          >
+            Click moves y
+          </button>
+          <button
+            type="button"
+            className="gn-link-btn"
+            onClick={() => {
+              setVx([1, 0]);
+              setVy([0, 1]);
+            }}
+          >
+            Make orthonormal
+          </button>
         </div>
-        <span className="badge blue">2.1.2 – 2.1.3</span>
       </div>
 
-      <div className="grid-2" style={{ alignItems: 'center' }}>
-        <div>
-          <div className="plot-svg-wrap interactive" style={{ maxWidth: 320, margin: '0 auto' }}>
-            <svg viewBox={`0 0 ${S} ${S}`} width="100%" onClick={handleClick} role="img" aria-label="Vector Norms and Inner Product">
-              <defs>
-                <marker id="arr-x" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--accent)" />
-                </marker>
-                <marker id="arr-y" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--teal)" />
-                </marker>
-              </defs>
+      <div className="gn-plots-grid" style={{ alignItems: 'center', gap: '1.4rem' }}>
+        <div className="gn-plot-frame" style={{ maxWidth: 290, width: '100%', margin: '0 auto' }}>
+          <svg
+            viewBox={`0 0 ${S} ${S}`}
+            onClick={handleClick}
+            role="img"
+            aria-label="Vector norms and inner product"
+          >
+            <defs>
+              <marker id="gn-arr-x" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--gn-blue)" />
+              </marker>
+              <marker id="gn-arr-y" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--gn-green)" />
+              </marker>
+            </defs>
 
-              {/* Grid */}
-              {[-2, -1, 1, 2].map((g) => (
-                <g key={g} stroke="var(--border)" strokeDasharray="2 3" strokeWidth={0.9}>
-                  <line x1={sx(g)} y1={12} x2={sx(g)} y2={S - 12} />
-                  <line x1={12} y1={sy(g)} x2={S - 12} y2={sy(g)} />
-                </g>
-              ))}
-              <line x1={12} y1={sy(0)} x2={S - 12} y2={sy(0)} stroke="var(--border-strong)" />
-              <line x1={sx(0)} y1={12} x2={sx(0)} y2={S - 12} stroke="var(--border-strong)" />
+            {[-2, -1, 1, 2].map((g) => (
+              <g key={g} stroke="var(--gn-rule)" strokeWidth={0.9}>
+                <line x1={sx(g)} y1={12} x2={sx(g)} y2={S - 12} />
+                <line x1={12} y1={sy(g)} x2={S - 12} y2={sy(g)} />
+              </g>
+            ))}
+            <line x1={12} y1={sy(0)} x2={S - 12} y2={sy(0)} stroke="var(--border-strong)" />
+            <line x1={sx(0)} y1={12} x2={sx(0)} y2={S - 12} stroke="var(--border-strong)" />
 
-              {/* Unit Norm Balls (radius = 1) */}
-              {(showBall === 'linf' || showBall === 'all') && (
-                <rect
-                  x={S / 2 - unitPx}
-                  y={S / 2 - unitPx}
-                  width={unitPx * 2}
-                  height={unitPx * 2}
-                  fill="var(--violet)"
-                  fillOpacity={0.05}
-                  stroke="var(--violet)"
-                  strokeDasharray="4 3"
-                  strokeWidth={1.3}
-                />
-              )}
-              {(showBall === 'l2' || showBall === 'all') && (
-                <circle
-                  cx={S / 2}
-                  cy={S / 2}
-                  r={unitPx}
-                  fill="var(--accent)"
-                  fillOpacity={0.05}
-                  stroke="var(--accent)"
-                  strokeWidth={1.3}
-                />
-              )}
-              {(showBall === 'l1' || showBall === 'all') && (
-                <polygon
-                  points={`${sx(1)},${sy(0)} ${sx(0)},${sy(1)} ${sx(-1)},${sy(0)} ${sx(0)},${sy(-1)}`}
-                  fill="var(--amber)"
-                  fillOpacity={0.07}
-                  stroke="var(--amber)"
-                  strokeWidth={1.4}
-                />
-              )}
-
-              {/* Projection dashed helper */}
-              <line
-                x1={sx(vx[0])}
-                y1={sy(vx[1])}
-                x2={sx(proj[0])}
-                y2={sy(proj[1])}
+            {/* Unit balls (radius 1) */}
+            {(showBall === 'linf' || showBall === 'all') && (
+              <rect
+                x={S / 2 - unitPx}
+                y={S / 2 - unitPx}
+                width={unitPx * 2}
+                height={unitPx * 2}
+                fill="none"
                 stroke="var(--text-muted)"
-                strokeDasharray="3 2"
-                strokeWidth={1.1}
+                strokeDasharray="3 3"
+                strokeWidth={1.2}
               />
+            )}
+            {(showBall === 'l2' || showBall === 'all') && (
+              <circle
+                cx={S / 2}
+                cy={S / 2}
+                r={unitPx}
+                fill="var(--gn-blue-soft)"
+                stroke="var(--gn-blue)"
+                strokeWidth={1.3}
+              />
+            )}
+            {(showBall === 'l1' || showBall === 'all') && (
+              <polygon
+                points={`${sx(1)},${sy(0)} ${sx(0)},${sy(1)} ${sx(-1)},${sy(0)} ${sx(0)},${sy(-1)}`}
+                fill="var(--gn-red-soft)"
+                stroke="var(--gn-red)"
+                strokeWidth={1.4}
+              />
+            )}
 
-              {/* Vector y */}
-              <line x1={sx(0)} y1={sy(0)} x2={sx(vy[0])} y2={sy(vy[1])} stroke="var(--teal)" strokeWidth={2.4} markerEnd="url(#arr-y)" />
-              <text x={sx(vy[0]) + 6} y={sy(vy[1]) + 4} fill="var(--teal)" fontSize="11" fontWeight="700" fontFamily="var(--font-mono)">
-                y
-              </text>
+            {/* Projection drop */}
+            <line
+              x1={sx(vx[0])}
+              y1={sy(vx[1])}
+              x2={sx(proj[0])}
+              y2={sy(proj[1])}
+              stroke="var(--text-muted)"
+              strokeDasharray="3 2"
+              strokeWidth={1.1}
+            />
 
-              {/* Vector x */}
-              <line x1={sx(0)} y1={sy(0)} x2={sx(vx[0])} y2={sy(vx[1])} stroke="var(--accent)" strokeWidth={2.6} markerEnd="url(#arr-x)" />
-              <text x={sx(vx[0]) + 6} y={sy(vx[1]) - 4} fill="var(--accent)" fontSize="11" fontWeight="700" fontFamily="var(--font-mono)">
-                x
-              </text>
-            </svg>
-          </div>
+            {/* Vector y (green) */}
+            <line
+              x1={sx(0)}
+              y1={sy(0)}
+              x2={sx(vy[0])}
+              y2={sy(vy[1])}
+              stroke="var(--gn-green)"
+              strokeWidth={2.4}
+              markerEnd="url(#gn-arr-y)"
+            />
+            <text x={sx(vy[0]) + 6} y={sy(vy[1]) + 4} fill="var(--gn-green)" fontSize="11.5" fontWeight="700" fontFamily="var(--font-mono)">
+              y
+            </text>
 
-          <div className="plot-controls" style={{ marginTop: '0.55rem' }}>
-            <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Click moves:</span>
-              <button className={`mini-btn ${activeTarget === 'x' ? 'active' : ''}`} onClick={() => setActiveTarget('x')}>
-                x
-              </button>
-              <button className={`mini-btn ${activeTarget === 'y' ? 'active' : ''}`} onClick={() => setActiveTarget('y')}>
-                y
-              </button>
-            </div>
-            <button className="mini-btn" onClick={makeOrthogonal}>
-              Make Orthonormal
-            </button>
-          </div>
+            {/* Vector x (blue) */}
+            <line
+              x1={sx(0)}
+              y1={sy(0)}
+              x2={sx(vx[0])}
+              y2={sy(vx[1])}
+              stroke="var(--gn-blue)"
+              strokeWidth={2.6}
+              markerEnd="url(#gn-arr-x)"
+            />
+            <text x={sx(vx[0]) + 6} y={sy(vx[1]) - 4} fill="var(--gn-blue)" fontSize="11.5" fontWeight="700" fontFamily="var(--font-mono)">
+              x
+            </text>
+          </svg>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-          <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+          <div className="gn-btn-row">
             {(['all', 'l1', 'l2', 'linf'] as const).map((k) => (
-              <button key={k} className={`mini-btn ${showBall === k ? 'active' : ''}`} onClick={() => setShowBall(k)}>
-                {k === 'all' ? 'All Unit Balls' : k === 'l1' ? 'ℓ₁ Diamond' : k === 'l2' ? 'ℓ₂ Circle' : 'ℓ∞ Square'}
+              <button
+                key={k}
+                type="button"
+                className={`gn-link-btn ${showBall === k ? 'active' : ''}`}
+                onClick={() => setShowBall(k)}
+              >
+                {k === 'all' ? 'All balls' : k === 'l1' ? 'ℓ₁ diamond' : k === 'l2' ? 'ℓ₂ circle' : 'ℓ∞ square'}
               </button>
             ))}
           </div>
 
-          <div className="algo-box" style={{ lineHeight: 1.85 }}>
+          <div className="gn-readout">
             <div>
-              <strong>x</strong> = ({vx[0].toFixed(2)}, {vx[1].toFixed(2)}) &nbsp;·&nbsp; <strong>y</strong> = ({vy[0].toFixed(2)}, {vy[1].toFixed(2)})
+              <span className="gn-blue"><strong>x</strong> = ({vx[0].toFixed(2)}, {vx[1].toFixed(2)})</span>
+              {' · '}
+              <span className="gn-green"><strong>y</strong> = ({vy[0].toFixed(2)}, {vy[1].toFixed(2)})</span>
             </div>
             <div>
-              <span style={{ color: 'var(--amber)' }}>‖x‖₁</span> = |{vx[0].toFixed(1)}| + |{vx[1].toFixed(1)}| = <strong>{l1.toFixed(2)}</strong>
+              <span className="gn-red">‖x‖₁</span> = |{vx[0].toFixed(1)}| + |{vx[1].toFixed(1)}| = <strong>{l1.toFixed(2)}</strong>
             </div>
             <div>
-              <span style={{ color: 'var(--accent)' }}>‖x‖₂</span> = √({(vx[0] ** 2).toFixed(2)} + {(vx[1] ** 2).toFixed(2)}) = <strong>{l2.toFixed(2)}</strong>
+              <span className="gn-blue">‖x‖₂</span> = √({(vx[0] ** 2).toFixed(2)} + {(vx[1] ** 2).toFixed(2)}) = <strong>{l2.toFixed(2)}</strong>
             </div>
             <div>
-              <span style={{ color: 'var(--violet)' }}>‖x‖∞</span> = max(|{vx[0].toFixed(1)}|, |{vx[1].toFixed(1)}|) = <strong>{linf.toFixed(2)}</strong>
+              ‖x‖∞ = max(|{vx[0].toFixed(1)}|, |{vx[1].toFixed(1)}|) = <strong>{linf.toFixed(2)}</strong>
             </div>
-          </div>
-
-          <div className="query-bar">
-            <span>
-              <strong>x · y</strong> = {dot.toFixed(2)} &nbsp;|&nbsp; θ = {angleDeg.toFixed(1)}°
-            </span>
-            {isOrthonormal ? (
-              <span className="badge teal">Orthonormal (x⊥y, ‖·‖₂=1)</span>
-            ) : isOrthogonal ? (
-              <span className="badge teal">Orthogonal (x ⊥ y)</span>
-            ) : (
-              <span className="mono-val">cos θ = {cosTheta.toFixed(2)}</span>
-            )}
+            <div style={{ marginTop: '0.25rem', paddingTop: '0.25rem', borderTop: '1px solid var(--gn-rule)' }}>
+              <strong>x · y</strong> = {dot.toFixed(2)} &nbsp;|&nbsp; θ = {angleDeg.toFixed(1)}° &nbsp;|&nbsp; cos θ = {cosTheta.toFixed(2)}
+              {isOrthonormal && <span className="gn-green"> · Orthonormal!</span>}
+              {!isOrthonormal && isOrthogonal && <span className="gn-green"> · Orthogonal (x ⊥ y)</span>}
+            </div>
           </div>
         </div>
       </div>
@@ -205,7 +221,7 @@ export function NormsAndDotLab() {
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   LAB 2: 2×2 Matrix Transform & Animated Eigenvector Playground
+   LAB 2: 2×2 Matrix Transform, Determinant & Animated Eigenvectors
    ══════════════════════════════════════════════════════════════════ */
 interface EigenResult {
   det: number;
@@ -222,9 +238,7 @@ function solve2x2Eigen(a: number, b: number, c: number, d: number): EigenResult 
   const trace = a + d;
   const det = a * d - b * c;
   const disc = trace * trace - 4 * det;
-  if (disc < -1e-9) {
-    return { det, trace, disc, real: false };
-  }
+  if (disc < -1e-9) return { det, trace, disc, real: false };
   const sq = Math.sqrt(Math.max(0, disc));
   const l1 = (trace + sq) / 2;
   const l2 = (trace - sq) / 2;
@@ -261,13 +275,13 @@ const EIGEN_PRESETS: { label: string; m: [number, number, number, number] }[] = 
   { label: 'Ex. 1.2 [[1,1],[0,2]]', m: [1, 1, 0, 2] },
   { label: 'Symmetric [[2,1],[1,2]]', m: [2, 1, 1, 2] },
   { label: 'Singular [[2,1],[2,1]]', m: [2, 1, 2, 1] },
-  { label: 'Rotation (No real λ)', m: [0, -1, 1, 0] },
+  { label: 'Rotation (no real λ)', m: [0, -1, 1, 0] },
 ];
 
 export function EigenTransformLab() {
   const [mat, setMat] = useState<[number, number, number, number]>([1, 1, 0, 2]);
   const [testV, setTestV] = useState<[number, number]>([1, 1]);
-  const [t, setT] = useState(1); // 0 = identity, 1 = A
+  const [t, setT] = useState(1);
   const [powerK, setPowerK] = useState(3);
   const animRef = useRef<number | null>(null);
 
@@ -287,10 +301,9 @@ export function EigenTransformLab() {
   const playAnimation = () => {
     if (animRef.current) cancelAnimationFrame(animRef.current);
     const start = performance.now();
-    const duration = 1200;
+    const duration = 1100;
     const step = (now: number) => {
       const p = Math.min(1, (now - start) / duration);
-      // easeInOutCubic
       const eased = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
       setT(eased);
       if (p < 1) animRef.current = requestAnimationFrame(step);
@@ -299,11 +312,7 @@ export function EigenTransformLab() {
     animRef.current = requestAnimationFrame(step);
   };
 
-  useEffect(() => {
-    return () => {
-      if (animRef.current) cancelAnimationFrame(animRef.current);
-    };
-  }, []);
+  useEffect(() => () => { if (animRef.current) cancelAnimationFrame(animRef.current); }, []);
 
   const S = 260;
   const R = 3.6;
@@ -312,152 +321,150 @@ export function EigenTransformLab() {
 
   const av: [number, number] = [a * testV[0] + b * testV[1], c * testV[0] + d * testV[1]];
   const curV = applyCur(testV[0], testV[1]);
-
-  // Unit square corners transformed
-  const sqPts = [
-    applyCur(0, 0),
-    applyCur(1, 0),
-    applyCur(1, 1),
-    applyCur(0, 1),
-  ]
+  const sqPts = [applyCur(0, 0), applyCur(1, 0), applyCur(1, 1), applyCur(0, 1)]
     .map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`)
     .join(' ');
+  const isInvertible = Math.abs(eig.det) > 1e-6;
 
   return (
-    <div className="plot-card">
-      <div className="plot-header">
-        <div>
-          <h3 className="plot-title">Interactive Lab · Matrix Transform, Determinant &amp; Eigenvalues</h3>
-          <p style={{ fontSize: '0.82rem', margin: '0.2rem 0 0' }}>
-            Edit any entry of <MathFormula tex="A" /> and hit <strong>Animate</strong>. The shaded unit square&apos;s
-            area equals <MathFormula tex="|\det(A)|" />, while eigenvectors stay locked on their dashed lines and only scale by <MathFormula tex="\lambda" />.
-          </p>
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          Interactive · Matrix transform, <MathFormula tex="\det(A)" /> &amp; eigenvectors
+        </span>
+        <div className="gn-btn-row">
+          {EIGEN_PRESETS.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              className="gn-link-btn"
+              onClick={() => {
+                setMat(p.m);
+                setT(1);
+              }}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
-        <span className="badge violet">2.1.6 – 2.1.7</span>
       </div>
 
-      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-        {EIGEN_PRESETS.map((p) => (
-          <button
-            key={p.label}
-            className="mini-btn"
-            onClick={() => {
-              setMat(p.m);
-              setT(1);
-            }}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid-2" style={{ alignItems: 'start' }}>
-        <div>
-          <div className="plot-svg-wrap" style={{ maxWidth: 320, margin: '0 auto' }}>
-            <svg viewBox={`0 0 ${S} ${S}`} width="100%" role="img" aria-label="2D Linear Transformation and Eigenvectors">
+      <div className="gn-plots-grid" style={{ alignItems: 'start', gap: '1.4rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+          <div className="gn-plot-frame" style={{ maxWidth: 290, width: '100%', margin: '0 auto' }}>
+            <svg viewBox={`0 0 ${S} ${S}`} style={{ cursor: 'default' }} role="img" aria-label="2D linear transformation and eigenvectors">
               <defs>
-                <clipPath id="eig-clip">
+                <clipPath id="gn-eig-clip">
                   <rect x="0" y="0" width={S} height={S} />
                 </clipPath>
               </defs>
-              <g clipPath="url(#eig-clip)">
-                {/* Transformed grid lines */}
+              <g clipPath="url(#gn-eig-clip)">
                 {[-3, -2, -1, 0, 1, 2, 3].map((k) => {
                   const [x1, y1] = applyCur(k, -4);
                   const [x2, y2] = applyCur(k, 4);
                   const [x3, y3] = applyCur(-4, k);
                   const [x4, y4] = applyCur(4, k);
                   return (
-                    <g key={k} stroke={k === 0 ? 'var(--border-strong)' : 'var(--border)'} strokeWidth={k === 0 ? 1.2 : 0.85}>
+                    <g key={k} stroke={k === 0 ? 'var(--border-strong)' : 'var(--gn-rule)'} strokeWidth={k === 0 ? 1.2 : 0.85}>
                       <line x1={sx(x1)} y1={sy(y1)} x2={sx(x2)} y2={sy(y2)} />
                       <line x1={sx(x3)} y1={sy(y3)} x2={sx(x4)} y2={sy(y4)} />
                     </g>
                   );
                 })}
 
-                {/* Transformed unit square (Area = |det(A)|) */}
-                <polygon points={sqPts} fill="var(--accent)" fillOpacity={0.14} stroke="var(--accent)" strokeWidth={1.3} />
+                {/* Transformed unit square (area = |det(A)|) */}
+                <polygon
+                  points={sqPts}
+                  fill={isInvertible ? 'var(--gn-blue-soft)' : 'var(--gn-red-soft)'}
+                  stroke={isInvertible ? 'var(--gn-blue)' : 'var(--gn-red)'}
+                  strokeWidth={1.3}
+                />
 
-                {/* Eigenvector span lines & scaled vectors */}
-                {eig.real && eig.v1 && eig.l1 !== undefined && (
+                {/* Eigenvectors locked on green dashed span lines */}
+                {eig.real && eig.v1 && (
                   <g>
                     <line
                       x1={sx(-eig.v1[0] * 5)}
                       y1={sy(-eig.v1[1] * 5)}
                       x2={sx(eig.v1[0] * 5)}
                       y2={sy(eig.v1[1] * 5)}
-                      stroke="var(--teal)"
+                      stroke="var(--gn-green)"
                       strokeDasharray="4 3"
-                      strokeWidth={1.3}
+                      strokeWidth={1.2}
                     />
                     {(() => {
                       const [ex, ey] = applyCur(eig.v1[0], eig.v1[1]);
-                      return (
-                        <line x1={sx(0)} y1={sy(0)} x2={sx(ex)} y2={sy(ey)} stroke="var(--teal)" strokeWidth={2.6} />
-                      );
+                      return <line x1={sx(0)} y1={sy(0)} x2={sx(ex)} y2={sy(ey)} stroke="var(--gn-green)" strokeWidth={2.5} />;
                     })()}
                   </g>
                 )}
-                {eig.real && eig.v2 && eig.l2 !== undefined && (
+                {eig.real && eig.v2 && (
                   <g>
                     <line
                       x1={sx(-eig.v2[0] * 5)}
                       y1={sy(-eig.v2[1] * 5)}
                       x2={sx(eig.v2[0] * 5)}
                       y2={sy(eig.v2[1] * 5)}
-                      stroke="var(--violet)"
-                      strokeDasharray="4 3"
-                      strokeWidth={1.3}
+                      stroke="var(--gn-green)"
+                      strokeDasharray="2 3"
+                      strokeWidth={1.2}
+                      opacity={0.75}
                     />
                     {(() => {
                       const [ex, ey] = applyCur(eig.v2[0], eig.v2[1]);
-                      return (
-                        <line x1={sx(0)} y1={sy(0)} x2={sx(ex)} y2={sy(ey)} stroke="var(--violet)" strokeWidth={2.6} />
-                      );
+                      return <line x1={sx(0)} y1={sy(0)} x2={sx(ex)} y2={sy(ey)} stroke="var(--gn-green)" strokeWidth={2.2} opacity={0.8} />;
                     })()}
                   </g>
                 )}
 
-                {/* User test vector (original ghost + transformed amber) */}
+                {/* Input x (blue dashed) -> output Ax (blue solid dot) */}
                 <line
                   x1={sx(0)}
                   y1={sy(0)}
                   x2={sx(testV[0])}
                   y2={sy(testV[1])}
-                  stroke="var(--amber)"
+                  stroke="var(--gn-blue)"
                   strokeDasharray="3 2"
                   strokeWidth={1.4}
-                  opacity={0.6}
+                  opacity={0.65}
                 />
-                <line x1={sx(0)} y1={sy(0)} x2={sx(curV[0])} y2={sy(curV[1])} stroke="var(--amber)" strokeWidth={2.5} />
-                <circle cx={sx(curV[0])} cy={sy(curV[1])} r={4.2} fill="var(--amber)" />
+                <line x1={sx(0)} y1={sy(0)} x2={sx(curV[0])} y2={sy(curV[1])} stroke="var(--gn-blue)" strokeWidth={2.4} />
+                <circle cx={sx(curV[0])} cy={sy(curV[1])} r={4.2} fill="var(--gn-blue)" />
               </g>
             </svg>
           </div>
 
-          <div className="plot-controls" style={{ marginTop: '0.55rem' }}>
-            <button className="icon-btn primary" onClick={playAnimation}>
-              <Play size={13} /> Animate I → A
-            </button>
-            <label className="slider-label" style={{ minWidth: 110 }}>
-              <span>t</span>
-              <input type="range" min={0} max={1} step={0.02} value={t} onChange={(e) => setT(Number(e.target.value))} />
-              <span className="mono-val">{t.toFixed(2)}</span>
-            </label>
+          <div className="gn-controls-quiet">
+            <div className="gn-action-row">
+              <button type="button" className="gn-link-btn active" onClick={playAnimation}>
+                Animate I → A
+              </button>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flex: 1, fontSize: '0.8rem' }}>
+                <span>t</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.02}
+                  value={t}
+                  onChange={(e) => setT(Number(e.target.value))}
+                  style={{ flex: 1, accentColor: 'var(--gn-green)' }}
+                />
+                <span className="gn-slider-val">{t.toFixed(2)}</span>
+              </label>
+            </div>
           </div>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-          {/* Matrix input */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
-            <span style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>A =</span>
-            <div className="matrix-grid-2">
+          <div className="gn-inline-inputs">
+            <strong>A =</strong>
+            <div className="gn-mat-2">
               {mat.map((val, i) => (
                 <input
                   key={i}
                   type="number"
-                  className="num-input"
-                  style={{ width: 54 }}
+                  className="gn-num"
                   step={0.5}
                   value={val}
                   onChange={(e) => {
@@ -469,72 +476,70 @@ export function EigenTransformLab() {
                 />
               ))}
             </div>
-            <span className={`badge ${Math.abs(eig.det) > 1e-6 ? 'teal' : 'coral'}`}>
-              {Math.abs(eig.det) > 1e-6 ? `Invertible (det = ${eig.det.toFixed(2)})` : 'Singular (det = 0)'}
+            <span className={isInvertible ? 'gn-green' : 'gn-red'} style={{ fontWeight: 700 }}>
+              {isInvertible ? `det = ${eig.det.toFixed(2)} (invertible)` : 'det = 0 (singular)'}
             </span>
           </div>
 
-          {/* Step-by-step Eigen recipe */}
-          <div className="algo-box" style={{ lineHeight: 1.75 }}>
+          <div className="gn-readout">
             <div>
-              <strong>Char. poly:</strong> det(A − λI) = λ² {eig.trace >= 0 ? '−' : '+'} {Math.abs(eig.trace).toFixed(1)}λ{' '}
+              det(A − λI) = λ² {eig.trace >= 0 ? '−' : '+'} {Math.abs(eig.trace).toFixed(1)}λ{' '}
               {eig.det >= 0 ? '+' : '−'} {Math.abs(eig.det).toFixed(1)} = 0
             </div>
             {eig.real && eig.l1 !== undefined && eig.l2 !== undefined && eig.v1 && eig.v2 ? (
               <>
-                <div style={{ color: 'var(--teal)' }}>
-                  λ₁ = <strong>{eig.l1.toFixed(2)}</strong>, &nbsp;v₁ = ({eig.v1[0].toFixed(2)}, {eig.v1[1].toFixed(2)})
+                <div className="gn-green">
+                  λ₁ = <strong>{eig.l1.toFixed(2)}</strong>, v₁ = ({eig.v1[0].toFixed(2)}, {eig.v1[1].toFixed(2)})
                 </div>
-                <div style={{ color: 'var(--violet)' }}>
-                  λ₂ = <strong>{eig.l2.toFixed(2)}</strong>, &nbsp;v₂ = ({eig.v2[0].toFixed(2)}, {eig.v2[1].toFixed(2)})
+                <div className="gn-green">
+                  λ₂ = <strong>{eig.l2.toFixed(2)}</strong>, v₂ = ({eig.v2[0].toFixed(2)}, {eig.v2[1].toFixed(2)})
                 </div>
                 <div>
-                  Check: λ₁·λ₂ = {(eig.l1 * eig.l2).toFixed(2)} = det(A)
+                  Check: λ₁ · λ₂ = {(eig.l1 * eig.l2).toFixed(2)} = det(A)
                 </div>
               </>
             ) : (
-              <div style={{ color: 'var(--amber)' }}>
-                Discriminant {eig.disc.toFixed(2)} &lt; 0 → no real eigenvalues (pure rotation/spiral).
+              <div className="gn-red">
+                Discriminant {eig.disc.toFixed(2)} &lt; 0 → no real eigenvalues.
               </div>
             )}
           </div>
 
-          {/* Test vector & Matrix power */}
-          <div className="query-bar">
-            <div className="query-input-group">
-              <span style={{ color: 'var(--amber)' }}>x = (</span>
-              <input
-                type="number"
-                className="num-input"
-                style={{ width: 50 }}
-                step={0.5}
-                value={testV[0]}
-                onChange={(e) => setTestV([Number(e.target.value) || 0, testV[1]])}
-              />
-              <span>,</span>
-              <input
-                type="number"
-                className="num-input"
-                style={{ width: 50 }}
-                step={0.5}
-                value={testV[1]}
-                onChange={(e) => setTestV([testV[0], Number(e.target.value) || 0])}
-              />
-              <span style={{ color: 'var(--amber)' }}>)</span>
-            </div>
-            <span className="query-result">
+          <div className="gn-inline-inputs">
+            <span className="gn-blue">x = (</span>
+            <input
+              type="number"
+              className="gn-num"
+              style={{ width: 50 }}
+              step={0.5}
+              value={testV[0]}
+              onChange={(e) => setTestV([Number(e.target.value) || 0, testV[1]])}
+            />
+            <span>,</span>
+            <input
+              type="number"
+              className="gn-num"
+              style={{ width: 50 }}
+              step={0.5}
+              value={testV[1]}
+              onChange={(e) => setTestV([testV[0], Number(e.target.value) || 0])}
+            />
+            <span className="gn-blue">)</span>
+            <span>→</span>
+            <strong className="gn-green">
               Ax = ({av[0].toFixed(2)}, {av[1].toFixed(2)})
-            </span>
+            </strong>
           </div>
 
           {eig.real && eig.l1 !== undefined && (
-            <div className="plot-controls">
-              <label className="slider-label">
-                <span>Power k (Aᵏv₁ = λ₁ᵏv₁)</span>
+            <div className="gn-controls-quiet">
+              <label className="gn-slider-row" style={{ gridTemplateColumns: '115px 1fr 78px' }}>
+                <span>Power Aᵏv₁ = λ₁ᵏv₁</span>
                 <input type="range" min={1} max={10} step={1} value={powerK} onChange={(e) => setPowerK(Number(e.target.value))} />
-                <span className="mono-val">k={powerK}</span>
+                <span className="gn-slider-val gn-green">
+                  k={powerK} → {Math.pow(eig.l1, powerK).toFixed(0)}
+                </span>
               </label>
-              <span className="mono-val">λ₁ᵏ = {Math.pow(eig.l1, powerK).toFixed(1)}</span>
             </div>
           )}
         </div>
@@ -558,23 +563,17 @@ export function PsdCheckerLab() {
   const l1 = eig.l1 ?? 0;
   const l2 = eig.l2 ?? 0;
 
-  const status =
-    l1 > 1e-6 && l2 > 1e-6
-      ? { label: 'Positive Definite (PD · Invertible!)', cls: 'teal' }
-      : l1 >= -1e-6 && l2 >= -1e-6
-        ? { label: 'Positive Semi-Definite (PSD · λ=0)', cls: 'amber' }
-        : { label: 'Not PSD (negative curvature)', cls: 'coral' };
+  const isPD = l1 > 1e-6 && l2 > 1e-6;
+  const isPSD = !isPD && l1 >= -1e-6 && l2 >= -1e-6;
 
-  // Polar plot of quadratic form q(θ) = xᵀ (A + εI) x for unit vectors x = (cos θ, sin θ)
   const W = 380;
   const H = 165;
   const PAD = { l: 34, r: 14, t: 16, b: 24 };
-  const samples = 120;
   const vals: { deg: number; q: number }[] = [];
-  let minQ = -1;
-  let maxQ = 3;
-  for (let i = 0; i <= samples; i++) {
-    const deg = (i / samples) * 360;
+  let minQ = -0.8;
+  let maxQ = 3.2;
+  for (let i = 0; i <= 120; i++) {
+    const deg = (i / 120) * 360;
     const rad = (deg * Math.PI) / 180;
     const cx = Math.cos(rad);
     const cy = Math.sin(rad);
@@ -586,45 +585,35 @@ export function PsdCheckerLab() {
 
   const sx = (deg: number) => PAD.l + (deg / 360) * (W - PAD.l - PAD.r);
   const sy = (q: number) => H - PAD.b - ((q - minQ) / (maxQ - minQ)) * (H - PAD.t - PAD.b);
-
   const curveD = vals
     .map((p, i) => `${i === 0 ? 'M' : 'L'} ${sx(p.deg).toFixed(1)} ${sy(p.q).toFixed(1)}`)
     .join(' ');
 
   return (
-    <div className="plot-card">
-      <div className="plot-header">
-        <div>
-          <h3 className="plot-title">Interactive Lab · Positive (Semi-)Definite &amp; Perturbation A + εI</h3>
-          <p style={{ fontSize: '0.82rem', margin: '0.2rem 0 0' }}>
-            Plots <MathFormula tex="\mathbf{x}^\top (A + \varepsilon I) \mathbf{x}" /> across all unit directions{' '}
-            <MathFormula tex="\theta \in [0^\circ, 360^\circ]" />. Start with the PSD matrix{' '}
-            <MathFormula tex="[[1,1],[1,1]]" /> (<MathFormula tex="\lambda_2 = 0" />), then nudge{' '}
-            <MathFormula tex="\varepsilon > 0" /> to see Exercise 2.10 make it strictly PD &amp; invertible!
-          </p>
-        </div>
-        <span className={`badge ${status.cls}`}>{status.label}</span>
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          Interactive · Quadratic form <MathFormula tex="\mathbf{x}^\top (A + \varepsilon I)\mathbf{x}" /> on unit circle
+        </span>
+        <span className={isPD ? 'gn-green' : 'gn-red'} style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+          {isPD
+            ? 'Positive Definite (PD · invertible)'
+            : isPSD
+              ? 'PSD only (λ = 0 · singular)'
+              : 'Not PSD (negative values)'}
+        </span>
       </div>
 
-      <div className="grid-2" style={{ alignItems: 'center' }}>
-        <div className="plot-svg-wrap">
-          <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Quadratic form across all directions">
-            {/* Zero reference line */}
-            <line
-              x1={PAD.l}
-              y1={sy(0)}
-              x2={W - PAD.r}
-              y2={sy(0)}
-              stroke="var(--coral)"
-              strokeDasharray="4 3"
-              strokeWidth={1.3}
-            />
-            <text x={PAD.l - 5} y={sy(0) + 3} textAnchor="end" fill="var(--coral)" fontSize="9.5" fontFamily="var(--font-mono)">
+      <div className="gn-plots-grid" style={{ alignItems: 'center', gap: '1.4rem' }}>
+        <div className="gn-plot-frame">
+          <svg viewBox={`0 0 ${W} ${H}`} style={{ cursor: 'default' }} role="img" aria-label="Quadratic form across all directions">
+            <line x1={PAD.l} y1={sy(0)} x2={W - PAD.r} y2={sy(0)} stroke="var(--gn-red)" strokeDasharray="4 3" strokeWidth={1.4} />
+            <text x={PAD.l - 5} y={sy(0) + 3} textAnchor="end" fill="var(--gn-red)" fontSize="9.5" fontFamily="var(--font-mono)">
               0
             </text>
             <line x1={PAD.l} y1={PAD.t} x2={PAD.l} y2={H - PAD.b} stroke="var(--border-strong)" />
             <line x1={PAD.l} y1={H - PAD.b} x2={W - PAD.r} y2={H - PAD.b} stroke="var(--border-strong)" />
-            <path d={curveD} fill="none" stroke="var(--teal)" strokeWidth={2.4} />
+            <path d={curveD} fill="none" stroke={isPD ? 'var(--gn-green)' : 'var(--gn-red)'} strokeWidth={2.5} />
             <text x={W - PAD.r} y={H - 6} textAnchor="end" fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)">
               direction θ (0° → 360°)
             </text>
@@ -632,16 +621,17 @@ export function PsdCheckerLab() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', flexWrap: 'wrap' }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>A =</span>
-            <div className="matrix-grid-2">
-              <input type="number" className="num-input" style={{ width: 52 }} step={0.5} value={a} onChange={(e) => setA(Number(e.target.value) || 0)} />
-              <input type="number" className="num-input" style={{ width: 52 }} step={0.5} value={b} onChange={(e) => setB(Number(e.target.value) || 0)} />
-              <input type="number" className="num-input" style={{ width: 52 }} step={0.5} value={b} onChange={(e) => setB(Number(e.target.value) || 0)} />
-              <input type="number" className="num-input" style={{ width: 52 }} step={0.5} value={c} onChange={(e) => setC(Number(e.target.value) || 0)} />
+          <div className="gn-inline-inputs">
+            <strong>A =</strong>
+            <div className="gn-mat-2">
+              <input type="number" className="gn-num" step={0.5} value={a} onChange={(e) => setA(Number(e.target.value) || 0)} />
+              <input type="number" className="gn-num" step={0.5} value={b} onChange={(e) => setB(Number(e.target.value) || 0)} />
+              <input type="number" className="gn-num" step={0.5} value={b} onChange={(e) => setB(Number(e.target.value) || 0)} />
+              <input type="number" className="gn-num" step={0.5} value={c} onChange={(e) => setC(Number(e.target.value) || 0)} />
             </div>
             <button
-              className="mini-btn"
+              type="button"
+              className="gn-link-btn"
               onClick={() => {
                 setA(1);
                 setB(1);
@@ -649,22 +639,22 @@ export function PsdCheckerLab() {
                 setEps(0);
               }}
             >
-              <RotateCcw size={12} /> PSD Preset
+              Reset PSD
             </button>
           </div>
 
-          <div className="plot-controls">
-            <label className="slider-label">
-              <span>Perturbation ε</span>
+          <div className="gn-controls-quiet">
+            <label className="gn-slider-row">
+              <span>Shift ε</span>
               <input type="range" min={0} max={2.5} step={0.1} value={eps} onChange={(e) => setEps(Number(e.target.value))} />
-              <span className="mono-val">ε = {eps.toFixed(1)}</span>
+              <span className="gn-slider-val">ε = {eps.toFixed(1)}</span>
             </label>
           </div>
 
-          <div className="algo-box">
-            Eigenvalues of (A + εI): <strong>λ₁ = {l1.toFixed(2)}</strong>, <strong>λ₂ = {l2.toFixed(2)}</strong>
+          <div className="gn-readout">
+            Eigenvalues of (A + εI): <strong className={isPD ? 'gn-green' : 'gn-red'}>λ₁ = {l1.toFixed(2)}, λ₂ = {l2.toFixed(2)}</strong>
             <br />
-            min(xᵀ(A+εI)x) on unit circle = <strong>{Math.min(l1, l2).toFixed(2)}</strong>
+            min xᵀ(A+εI)x on unit circle = <strong>{Math.min(l1, l2).toFixed(2)}</strong>
           </div>
         </div>
       </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Chapter01 } from './chapters/Chapter01';
 import { Chapter02 } from './chapters/Chapter02';
 import { Chapter03 } from './chapters/Chapter03';
+import { Chapter04 } from './chapters/Chapter04';
 import { UpcomingChapter } from './chapters/UpcomingChapter';
 import { Layout } from './components/Layout';
 import { SYLLABUS } from './data/syllabus';
@@ -83,6 +84,8 @@ export function App() {
         <Chapter02 />
       ) : activeChapter.id === 3 ? (
         <Chapter03 />
+      ) : activeChapter.id === 4 ? (
+        <Chapter04 />
       ) : (
         <UpcomingChapter
           chapter={activeChapter}
