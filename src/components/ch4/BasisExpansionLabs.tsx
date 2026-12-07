@@ -84,16 +84,445 @@ function randn(rng: () => number): number {
   return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
 }
 
+interface Pt {
+  x: number;
+  y: number;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   LAB 0: Step-by-Step Worked Example of Polynomial Basis Expansion
+   Shows WHY linear regression fails on curved data, HOW adding the
+   x² column transforms X, and HOW we apply w = (XᵀX)⁻¹Xᵀy & ŷ = w·ψ(x).
+   ══════════════════════════════════════════════════════════════════ */
+
+const WALKTHROUGH_CLEAN_Y = [1, 2, 5, 10, 17];
+const WALKTHROUGH_NOISY_Y = [1.4, 1.7, 5.3, 9.5, 17.2];
+const WALKTHROUGH_X = [0, 1, 2, 3, 4];
+
+function fmtClean(n: number): string {
+  const rounded = Math.abs(n) < 1e-6 ? 0 : n;
+  if (Math.abs(rounded - Math.round(rounded)) < 0.005) {
+    return String(Math.round(rounded));
+  }
+  return rounded.toFixed(2);
+}
+
+function fmtSignedTerm(coeff: number, term: string): string {
+  const v = Math.abs(coeff) < 1e-6 ? 0 : coeff;
+  const sign = v >= 0 ? ' + ' : ' - ';
+  return `${sign}${fmtClean(Math.abs(v))}${term}`;
+}
+
+function computeXtXAndXty(X: number[][], y: number[]) {
+  const n = X.length;
+  const d = X[0].length;
+  const XtX: number[][] = Array.from({ length: d }, () => Array(d).fill(0));
+  const Xty: number[] = Array(d).fill(0);
+  for (let i = 0; i < n; i++) {
+    for (let a = 0; a < d; a++) {
+      Xty[a] += X[i][a] * y[i];
+      for (let b = 0; b < d; b++) {
+        XtX[a][b] += X[i][a] * X[i][b];
+      }
+    }
+  }
+  const w = solveLinearSystem(XtX, Xty);
+  return { XtX, Xty, w };
+}
+
+export function PolyBasisWalkthrough() {
+  const [ys, setYs] = useState<number[]>(WALKTHROUGH_CLEAN_Y);
+  const [queryX, setQueryX] = useState<number>(2.5);
+
+  const pts = useMemo(
+    () => WALKTHROUGH_X.map((x, i) => ({ x, y: ys[i] })),
+    [ys]
+  );
+
+  const { lin, poly } = useMemo(() => {
+    const Xlin = pts.map((p) => [1, p.x]);
+    const Xpoly = pts.map((p) => [1, p.x, p.x * p.x]);
+    const yVec = pts.map((p) => p.y);
+
+    const linSol = computeXtXAndXty(Xlin, yVec);
+    const polySol = computeXtXAndXty(Xpoly, yVec);
+
+    const linLoss =
+      pts.reduce((acc, p) => {
+        const r = linSol.w[0] + linSol.w[1] * p.x - p.y;
+        return acc + r * r;
+      }, 0) /
+      (2 * pts.length);
+
+    const polyLoss =
+      pts.reduce((acc, p) => {
+        const r =
+          polySol.w[0] + polySol.w[1] * p.x + polySol.w[2] * p.x * p.x - p.y;
+        return acc + r * r;
+      }, 0) /
+      (2 * pts.length);
+
+    return {
+      lin: { ...linSol, loss: linLoss },
+      poly: { ...polySol, loss: polyLoss },
+    };
+  }, [pts]);
+
+  const linPredAt = (x: number) => lin.w[0] + lin.w[1] * x;
+  const polyPredAt = (x: number) => poly.w[0] + poly.w[1] * x + poly.w[2] * x * x;
+
+  const qLin = linPredAt(queryX);
+  const qPoly = polyPredAt(queryX);
+
+  // Shared SVG geometry for side-by-side Before / After plots
+  const W = 330;
+  const H = 225;
+  const padL = 38;
+  const padR = 14;
+  const padT = 14;
+  const padB = 30;
+  const xMin = -0.3;
+  const xMax = 4.6;
+  const yMin = -2.5;
+  const yMax = Math.max(19.5, ...ys.map((v) => v + 2.5));
+
+  const sx = (x: number) => padL + ((x - xMin) / (xMax - xMin)) * (W - padL - padR);
+  const sy = (y: number) => padT + ((yMax - y) / (yMax - yMin)) * (H - padT - padB);
+
+  const polyPath = useMemo(() => {
+    const segs: string[] = [];
+    for (let i = 0; i <= 100; i++) {
+      const x = xMin + ((xMax - xMin) * i) / 100;
+      const y = polyPredAt(x);
+      segs.push(`${i === 0 ? 'M' : 'L'} ${sx(x).toFixed(1)} ${sy(y).toFixed(1)}`);
+    }
+    return segs.join(' ');
+  }, [poly.w, yMax]);
+
+  const linEqTex = `\\hat{y} = ${fmtClean(lin.w[0])}${fmtSignedTerm(lin.w[1], 'x')}`;
+  const polyEqTex = `\\hat{y} = ${fmtClean(poly.w[0])}${fmtSignedTerm(poly.w[1], 'x')}${fmtSignedTerm(poly.w[2], 'x^2')}`;
+
+  const xMatTex = `X_{\\text{poly}} = \\begin{bmatrix} ${pts
+    .map((p) => `1 & ${p.x} & ${p.x * p.x}`)
+    .join(' \\\\ ')} \\end{bmatrix}, \\quad \\mathbf{y} = \\begin{bmatrix} ${pts
+    .map((p) => fmtClean(p.y))
+    .join(' \\\\ ')} \\end{bmatrix}`;
+
+  const normalEqTex = `X^\\top X = \\begin{bmatrix} ${poly.XtX.map((row) =>
+    row.map((v) => fmtClean(v)).join(' & ')
+  ).join(' \\\\ ')} \\end{bmatrix}, \\quad X^\\top \\mathbf{y} = \\begin{bmatrix} ${poly.Xty.map(
+    (v) => fmtClean(v)
+  ).join(' \\\\ ')} \\end{bmatrix} \\;\\implies\\; \\mathbf{w} = \\begin{bmatrix} ${poly.w
+    .map((v) => fmtClean(v))
+    .join(' \\\\ ')} \\end{bmatrix}`;
+
+  const isClean = ys.every((v, i) => Math.abs(v - WALKTHROUGH_CLEAN_Y[i]) < 1e-6);
+  const isNoisy = ys.every((v, i) => Math.abs(v - WALKTHROUGH_NOISY_Y[i]) < 1e-6);
+
+  const renderMiniPlot = (mode: 'linear' | 'poly') => {
+    const isLin = mode === 'linear';
+    const predFn = isLin ? linPredAt : polyPredAt;
+    const curveColor = isLin ? 'var(--gn-red)' : 'var(--gn-green)';
+    const qVal = isLin ? qLin : qPoly;
+
+    return (
+      <div className="gn-plot-col">
+        <div className="gn-plot-heading">
+          <h2>
+            {isLin
+              ? 'Step 1 · Plain Linear Regression'
+              : 'Step 2 · After Basis Expansion (+ x²)'}
+          </h2>
+        </div>
+        <p className="gn-plot-sub">
+          {isLin ? (
+            <>
+              Features <MathFormula tex="[1,\, x]" /> only — trapped as a straight line, leaving big{' '}
+              <span className="gn-red">red residuals</span>.
+            </>
+          ) : (
+            <>
+              Features <MathFormula tex="[1,\, x,\, x^2]" /> — the exact same linear solver now bends smoothly
+              through the curve.
+            </>
+          )}
+        </p>
+
+        <div className="gn-plot-frame">
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            role="img"
+            aria-label={isLin ? 'Plain linear regression on curved sample' : 'Quadratic basis expansion on curved sample'}
+          >
+            <defs>
+              <clipPath id={`ch4-wt-clip-${mode}`}>
+                <rect x={padL} y={padT} width={W - padL - padR} height={H - padT - padB} />
+              </clipPath>
+            </defs>
+
+            {[0, 1, 2, 3, 4].map((gx) => (
+              <g key={gx}>
+                <line
+                  x1={sx(gx)}
+                  y1={padT}
+                  x2={sx(gx)}
+                  y2={H - padB}
+                  stroke="var(--gn-rule)"
+                  strokeDasharray="3 4"
+                />
+                <text x={sx(gx)} y={H - 10} fontSize="10.5" fill="var(--text-muted)" textAnchor="middle">
+                  {gx}
+                </text>
+              </g>
+            ))}
+            {[0, 5, 10, 15].map((gy) => (
+              <g key={gy}>
+                <line
+                  x1={padL}
+                  y1={sy(gy)}
+                  x2={W - padR}
+                  y2={sy(gy)}
+                  stroke={gy === 0 ? 'var(--text-muted)' : 'var(--gn-rule)'}
+                  strokeDasharray={gy === 0 ? undefined : '3 4'}
+                  strokeOpacity={gy === 0 ? 0.5 : 1}
+                />
+                <text x={padL - 7} y={sy(gy) + 3.5} fontSize="10.5" fill="var(--text-muted)" textAnchor="end">
+                  {gy}
+                </text>
+              </g>
+            ))}
+
+            <g clipPath={`url(#ch4-wt-clip-${mode})`}>
+              {/* Residuals */}
+              {pts.map((p, i) => (
+                <line
+                  key={`r-${i}`}
+                  x1={sx(p.x)}
+                  y1={sy(p.y)}
+                  x2={sx(p.x)}
+                  y2={sy(predFn(p.x))}
+                  stroke="var(--gn-red)"
+                  strokeWidth="2"
+                />
+              ))}
+
+              {/* Fitted model */}
+              {isLin ? (
+                <line
+                  x1={sx(xMin)}
+                  y1={sy(linPredAt(xMin))}
+                  x2={sx(xMax)}
+                  y2={sy(linPredAt(xMax))}
+                  stroke={curveColor}
+                  strokeWidth="2.5"
+                />
+              ) : (
+                <path d={polyPath} fill="none" stroke={curveColor} strokeWidth="2.5" />
+              )}
+
+              {/* Query x marker */}
+              <line
+                x1={sx(queryX)}
+                y1={padT}
+                x2={sx(queryX)}
+                y2={H - padB}
+                stroke={curveColor}
+                strokeWidth="1.2"
+                strokeDasharray="3 3"
+                strokeOpacity="0.65"
+              />
+              <circle
+                cx={sx(queryX)}
+                cy={sy(qVal)}
+                r="5"
+                fill="var(--surface)"
+                stroke={curveColor}
+                strokeWidth="2.4"
+              />
+
+              {/* Observed blue points */}
+              {pts.map((p, i) => (
+                <circle key={`p-${i}`} cx={sx(p.x)} cy={sy(p.y)} r="4.5" fill="var(--gn-blue)" />
+              ))}
+            </g>
+          </svg>
+        </div>
+
+        <div className="gn-plot-eq">
+          <div className={isLin ? 'gn-red' : 'gn-plot-eq-main'}>
+            <MathFormula tex={isLin ? linEqTex : polyEqTex} />
+          </div>
+          <div className="gn-plot-eq-live">
+            <span className="gn-red">
+              Loss L = {(isLin ? lin.loss : poly.loss).toFixed(2)}
+            </span>
+            <span className={isLin ? 'gn-red' : 'gn-green'}>
+              at x={queryX.toFixed(1)}: ŷ = {qVal.toFixed(2)}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          Worked example: 5 curved points — before &amp; after adding <MathFormula tex="x^2" />
+        </span>
+        <div className="gn-btn-row">
+          <button
+            type="button"
+            className={`gn-link-btn ${isClean ? 'active' : ''}`}
+            onClick={() => setYs(WALKTHROUGH_CLEAN_Y)}
+          >
+            Clean (y = 1 + x²)
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${isNoisy ? 'active' : ''}`}
+            onClick={() => setYs(WALKTHROUGH_NOISY_Y)}
+          >
+            Noisy sample
+          </button>
+        </div>
+      </div>
+
+      {/* Editable compact feature table showing the new x² column being created */}
+      <div style={{ overflowX: 'auto' }}>
+        <table
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            fontSize: '0.84rem',
+            fontFamily: 'var(--font-mono)',
+          }}
+        >
+          <thead>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)', color: 'var(--text-muted)' }}>
+              <th style={{ textAlign: 'left', padding: '0.35rem 0.5rem' }}>Point</th>
+              <th style={{ textAlign: 'left', padding: '0.35rem 0.5rem' }} className="gn-blue">
+                Input x
+              </th>
+              <th style={{ textAlign: 'left', padding: '0.35rem 0.5rem' }} className="gn-blue">
+                Observed y (editable)
+              </th>
+              <th style={{ textAlign: 'left', padding: '0.35rem 0.5rem' }}>Bias 1</th>
+              <th style={{ textAlign: 'left', padding: '0.35rem 0.5rem' }}>Feature x</th>
+              <th
+                style={{
+                  textAlign: 'left',
+                  padding: '0.35rem 0.5rem',
+                  background: 'var(--gn-green-soft)',
+                  borderRadius: '4px 4px 0 0',
+                }}
+                className="gn-green"
+              >
+                + New feature x²
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {pts.map((p, idx) => (
+              <tr key={p.x} style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                <td style={{ padding: '0.3rem 0.5rem', color: 'var(--text-muted)' }}>i = {idx + 1}</td>
+                <td style={{ padding: '0.3rem 0.5rem' }} className="gn-blue">
+                  {p.x}
+                </td>
+                <td style={{ padding: '0.3rem 0.5rem' }}>
+                  <input
+                    type="number"
+                    className="gn-num"
+                    step={0.5}
+                    value={p.y}
+                    aria-label={`y value for x=${p.x}`}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (!Number.isFinite(val)) return;
+                      setYs((prev) => prev.map((old, j) => (j === idx ? val : old)));
+                    }}
+                  />
+                </td>
+                <td style={{ padding: '0.3rem 0.5rem' }}>1</td>
+                <td style={{ padding: '0.3rem 0.5rem' }}>{p.x}</td>
+                <td
+                  style={{
+                    padding: '0.3rem 0.5rem',
+                    fontWeight: 700,
+                    background: 'var(--gn-green-soft)',
+                  }}
+                  className="gn-green"
+                >
+                  {p.x * p.x}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Side-by-side Before (Linear) vs After (Basis Expansion) */}
+      <div className="gn-plots-grid">
+        {renderMiniPlot('linear')}
+        {renderMiniPlot('poly')}
+      </div>
+
+      {/* Step-by-step "How we apply the formulas" */}
+      <div className="gn-matrix-block">
+        <div className="gn-matrix-line">
+          <span className="gn-matrix-tag gn-blue">1. Build expanded X</span>
+          <div>
+            <MathFormula tex={xMatTex} />
+          </div>
+        </div>
+        <div className="gn-matrix-line">
+          <span className="gn-matrix-tag gn-green">2. Same normal eq.</span>
+          <div>
+            <MathFormula tex="\mathbf{w} = (X^\top X)^{-1} X^\top \mathbf{y}" />
+            <div style={{ marginTop: '0.35rem' }}>
+              <MathFormula tex={normalEqTex} />
+            </div>
+          </div>
+        </div>
+        <div className="gn-matrix-line">
+          <span className="gn-matrix-tag gn-green">3. Predict at x = {queryX.toFixed(1)}</span>
+          <div>
+            <MathFormula
+              tex={`\\psi(${queryX.toFixed(1)}) = \\begin{bmatrix} 1 & ${queryX.toFixed(1)} & ${(queryX * queryX).toFixed(2)} \\end{bmatrix}^\\top`}
+            />
+            <div style={{ marginTop: '0.3rem' }} className="gn-green">
+              <MathFormula
+                tex={`\\hat{y} = \\mathbf{w}\\cdot\\psi(${queryX.toFixed(1)}) = (${fmtClean(poly.w[0])})(1) + (${fmtClean(poly.w[1])})(${queryX.toFixed(1)}) + (${fmtClean(poly.w[2])})(${(queryX * queryX).toFixed(2)}) = ${qPoly.toFixed(2)}`}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="gn-controls-quiet">
+        <label className="gn-slider-row">
+          <span>Test x</span>
+          <input
+            type="range"
+            min={0}
+            max={4.5}
+            step={0.1}
+            value={queryX}
+            onChange={(e) => setQueryX(Number(e.target.value))}
+          />
+          <span className="gn-slider-val">{queryX.toFixed(1)}</span>
+        </label>
+      </div>
+    </div>
+  );
+}
+
 /* ══════════════════════════════════════════════════════════════════
    LAB 1: Polynomial Basis Expansion (Sec. 4.1)
    Underfitting (d=1), Good fit (d=2), Overfitting (d=7, d=10),
    and how More Data cures high-degree overfitting but NOT d=1!
    ══════════════════════════════════════════════════════════════════ */
-
-interface Pt {
-  x: number;
-  y: number;
-}
 
 const POLY_TRUE = (x: number) => 2.6 - 0.32 * x + 0.115 * x * x;
 

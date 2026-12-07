@@ -59,9 +59,9 @@ export const SYLLABUS: ChapterMeta[] = [
     id: 5,
     title: 'Learning Curves, Over- & Underfitting',
     part: 'Part II · Regression & Generalisation',
-    status: 'upcoming',
-    summary: 'Bias–variance tradeoff, generalisation error, diagnosing models with learning curves, and combating high variance.',
-    topics: ['Bias–Variance Tradeoff', 'Generalisation', 'Learning Curves', 'Combating High Variance'],
+    status: 'ready',
+    summary: 'Bias–variance tradeoff, generalisation & No Free Lunch, diagnosing models with learning curves, fitting noise, and combating high variance.',
+    topics: ['Generalisation & Bias–Variance', 'Repeated Samples & Ensembles', 'Diagnosing Learning Curves', 'Fitting Noise & Combating Variance'],
   },
   {
     id: 6,

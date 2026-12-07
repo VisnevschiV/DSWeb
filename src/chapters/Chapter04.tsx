@@ -2,6 +2,7 @@ import { QuizSection, type QuizQuestion } from '../components/ExamTools';
 import { MathFormula } from '../components/Math';
 import {
   FeatureExplosionLab,
+  PolyBasisWalkthrough,
   PolyKernelTrickLab,
   PolyOverfitDataLab,
   RbfFeatureMapLab,
@@ -124,33 +125,53 @@ export function Chapter04() {
 
       <div className="gn-flow">
         <section className="gn-row">
-          <div className="gn-label gn-label-green">Key idea</div>
+          <div className="gn-label gn-label-green">Why we need it</div>
           <div className="gn-body gn-math-lg">
+            <p className="gn-note">
+              Plain linear regression (<MathFormula tex="\hat{y} = w_0 + w_1 x" />) can{' '}
+              <span className="gn-red">only draw a straight line</span>. When your data curves, no choice
+              of <MathFormula tex="w_0, w_1" /> can bend it.
+            </p>
             <div className="gn-green">
               <MathFormula
-                tex="\hat{y} = \mathbf{w}\cdot\psi(\mathbf{x}), \qquad \psi_{\text{poly}}^{d}(x) = \begin{bmatrix} 1 & x & x^2 & \cdots & x^d \end{bmatrix}^\top"
+                tex="\text{Trick:}\quad x \;\longmapsto\; \psi_{\text{poly}}^{d}(x) = \begin{bmatrix} 1 & x & x^2 & \cdots & x^d \end{bmatrix}^\top, \qquad \hat{y} = \mathbf{w}\cdot\psi(x) = \sum_{k=0}^{d} w_k x^k"
                 display
               />
             </div>
             <p className="gn-note">
-              Real relationships are often curved, not straight. Apply a fixed non-linear map{' '}
+              We invent extra feature columns (<MathFormula tex="x^2, x^3, \dots" />) from{' '}
               <span className="gn-blue">
-                <MathFormula tex="\psi(x)" />
+                <MathFormula tex="x" />
               </span>{' '}
-              to the input first — the prediction{' '}
+              and feed the bigger matrix <MathFormula tex="X" /> into the{' '}
+              <strong>exact same linear regression formula</strong>{' '}
               <span className="gn-green">
-                <MathFormula tex="\hat{y} = \sum_{k=0}^{d} w_k x^k" />
-              </span>{' '}
-              is curved in <MathFormula tex="x" /> yet still <strong>linear in the weights</strong>{' '}
-              <MathFormula tex="\mathbf{w}" />, so Chapter 3&rsquo;s exact least-squares solver still works.
+                <MathFormula tex="\mathbf{w} = (X^\top X)^{-1}X^\top\mathbf{y}" />
+              </span>
+              . The result is curved in <MathFormula tex="x" />, yet still linear in the weights{' '}
+              <MathFormula tex="\mathbf{w}" />.
             </p>
           </div>
         </section>
 
         <section className="gn-row">
-          <div className="gn-label">Degree vs. data</div>
+          <div className="gn-label gn-label-blue">Step-by-step</div>
           <div className="gn-body">
             <p className="gn-note">
+              Watch the exact same 5 curved points fitted with plain linear regression vs. after adding
+              one column <span className="gn-green"><MathFormula tex="x^2" /></span>. Edit any{' '}
+              <span className="gn-blue"><MathFormula tex="y" /></span> or slide{' '}
+              <strong>Test x</strong> to see every matrix and formula recalculate live:
+            </p>
+            <PolyBasisWalkthrough />
+          </div>
+        </section>
+
+        <section className="gn-row">
+          <div className="gn-label">Too many powers?</div>
+          <div className="gn-body">
+            <p className="gn-note">
+              If adding <MathFormula tex="x^2" /> helps, why not add up to <MathFormula tex="x^{10}" />?
               Compare <span className="gn-red">Deg 1 (underfits)</span>,{' '}
               <span className="gn-green">Deg 2 (matches true quadratic)</span>, and{' '}
               <span className="gn-red">Deg 7 / 10 (overfits small data)</span>. Then switch to{' '}
