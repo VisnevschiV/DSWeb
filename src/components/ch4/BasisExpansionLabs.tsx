@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MathFormula } from '../Math';
 
 /* ══════════════════════════════════════════════════════════════════
@@ -889,6 +889,591 @@ export function PolyOverfitDataLab() {
           (true = {qTrue.toFixed(2)}). Click plot to add a point.
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   LAB 1B: Animated Kernel Table Walkthrough ("What do kernels DO?")
+   Bridges the exact gap from Basis Expansion (adding x² column) to
+   Kernels (adding similarity columns κ(μ₁, x), κ(μ₂, x), κ(μ₃, x)
+   and running the EXACT same linear regression on that table!).
+   ══════════════════════════════════════════════════════════════════ */
+
+const KT_PTS: Pt[] = [
+  { x: -4, y: 0.2 },
+  { x: -2, y: 1.8 },
+  { x: 0, y: 0.3 },
+  { x: 2, y: 1.5 },
+  { x: 4, y: 0.2 },
+];
+const KT_CENTRES = [-2, 0, 2];
+const KT_COLORS = ['var(--gn-blue)', 'var(--gn-green)', '#d97706'];
+
+type KernelKind = 'rbf' | 'poly';
+
+function evalKernel1D(kind: KernelKind, mu: number, x: number): number {
+  if (kind === 'rbf') {
+    return Math.exp(-0.5 * (x - mu) * (x - mu));
+  }
+  // Normalised polynomial kernel ((x*mu)/4 + 1)^2 so numbers stay clean & readable
+  const s = (x * mu) / 4 + 1;
+  return s * s;
+}
+
+export function KernelTableWalkthrough() {
+  const [kind, setKind] = useState<KernelKind>('rbf');
+  // stage: 0 = Raw data + linear fail, 1 = Place centres μ, 2..6 = Fill row 0..4, 7 = Fit linear model on kernel table!
+  const [stage, setStage] = useState<number>(7);
+  const [playing, setPlaying] = useState<boolean>(false);
+  const [queryX, setQueryX] = useState<number>(-1.5);
+
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => {
+      setStage((prev) => {
+        if (prev >= 7) {
+          setPlaying(false);
+          return 7;
+        }
+        return prev + 1;
+      });
+    }, 1150);
+    return () => window.clearInterval(id);
+  }, [playing]);
+
+  const startAnimation = () => {
+    setStage(0);
+    setPlaying(true);
+  };
+
+  const { linW, linLoss, kMatrix, kWeights, kLoss } = useMemo(() => {
+    const Xlin = KT_PTS.map((p) => [1, p.x]);
+    const yVec = KT_PTS.map((p) => p.y);
+    const wL = fitNormalEq(Xlin, yVec, 1e-10);
+    const lL =
+      KT_PTS.reduce((s, p) => s + (wL[0] + wL[1] * p.x - p.y) ** 2, 0) /
+      (2 * KT_PTS.length);
+
+    const Xk = KT_PTS.map((p) => [
+      1,
+      ...KT_CENTRES.map((mu) => evalKernel1D(kind, mu, p.x)),
+    ]);
+    const wK = fitNormalEq(Xk, yVec, 1e-5);
+    const lK =
+      KT_PTS.reduce((s, p, idx) => {
+        const pred = Xk[idx].reduce((a, v, j) => a + v * wK[j], 0);
+        return s + (pred - p.y) ** 2;
+      }, 0) /
+      (2 * KT_PTS.length);
+
+    return { linW: wL, linLoss: lL, kMatrix: Xk, kWeights: wK, kLoss: lK };
+  }, [kind]);
+
+  const predictKernel = (x: number) => {
+    let s = kWeights[0];
+    for (let m = 0; m < KT_CENTRES.length; m++) {
+      s += kWeights[m + 1] * evalKernel1D(kind, KT_CENTRES[m], x);
+    }
+    return s;
+  };
+
+  const queryFeatures = [1, ...KT_CENTRES.map((mu) => evalKernel1D(kind, mu, queryX))];
+  const queryPred = queryFeatures.reduce((acc, v, j) => acc + v * kWeights[j], 0);
+
+  const filledRows = stage < 2 ? 0 : stage >= 7 ? KT_PTS.length : stage - 1;
+  const activeRowIdx = stage >= 2 && stage <= 6 ? stage - 2 : -1;
+
+  // SVG setup
+  const W = 560;
+  const H = 240;
+  const padL = 42;
+  const padR = 16;
+  const padT = 16;
+  const padB = 30;
+  const xMin = -4.8;
+  const xMax = 4.8;
+  const yMin = -0.35;
+  const yMax = 2.35;
+
+  const sx = (x: number) => padL + ((x - xMin) / (xMax - xMin)) * (W - padL - padR);
+  const sy = (y: number) => padT + ((yMax - y) / (yMax - yMin)) * (H - padT - padB);
+
+  const centreBasisPaths = useMemo(() => {
+    return KT_CENTRES.map((mu) => {
+      const segs: string[] = [];
+      for (let i = 0; i <= 140; i++) {
+        const x = xMin + ((xMax - xMin) * i) / 140;
+        const val = evalKernel1D(kind, mu, x);
+        // Scale down poly kernel slightly for display so curves fit inside [0, 2.2]
+        const displayY = kind === 'rbf' ? val : Math.min(2.2, val * 0.22);
+        segs.push(`${i === 0 ? 'M' : 'L'} ${sx(x).toFixed(1)} ${sy(displayY).toFixed(1)}`);
+      }
+      return segs.join(' ');
+    });
+  }, [kind]);
+
+  const fittedPath = useMemo(() => {
+    const segs: string[] = [];
+    for (let i = 0; i <= 180; i++) {
+      const x = xMin + ((xMax - xMin) * i) / 180;
+      const y = Math.max(yMin - 0.5, Math.min(yMax + 0.5, predictKernel(x)));
+      segs.push(`${i === 0 ? 'M' : 'L'} ${sx(x).toFixed(1)} ${sy(y).toFixed(1)}`);
+    }
+    return segs.join(' ');
+  }, [kWeights, kind]);
+
+  const stageCaption =
+    stage === 0
+      ? 'Step 1 · Raw table (x, y): two bumps! Plain linear regression (red dashed) is trapped as a flat line.'
+      : stage === 1
+        ? 'Step 2 · Pick 3 landmarks (centres μ₁ = −2, μ₂ = 0, μ₃ = +2): each landmark defines a new similarity column.'
+        : stage <= 6
+          ? `Step 3 · Fill row i = ${activeRowIdx + 1} (x = ${KT_PTS[activeRowIdx].x}): measure kernel similarity to μ₁, μ₂, μ₃ and write them into the table!`
+          : 'Step 4 · Run the EXACT SAME linear regression w = (XᵀX)⁻¹Xᵀy on the kernel table → the green curve bends through BOTH bumps!';
+
+  const maxCellVal = kind === 'rbf' ? 1 : 9;
+
+  return (
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          Animated walkthrough: how a kernel turns <MathFormula tex="x" /> into table columns
+        </span>
+        <div className="gn-btn-row">
+          <button
+            type="button"
+            className={`gn-link-btn ${kind === 'rbf' ? 'active' : ''}`}
+            onClick={() => setKind('rbf')}
+          >
+            RBF kernel exp(−0.5(x−μ)²)
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${kind === 'poly' ? 'active' : ''}`}
+            onClick={() => setKind('poly')}
+          >
+            Poly kernel (x·μ/4 + 1)²
+          </button>
+        </div>
+      </div>
+
+      {/* Animation playback controls */}
+      <div className="gn-action-row">
+        <div className="gn-btn-row">
+          <button
+            type="button"
+            className={`gn-link-btn ${playing ? 'active' : ''}`}
+            onClick={() => (playing ? setPlaying(false) : startAnimation())}
+          >
+            {playing ? '⏸ Pause' : '▶ Play animation'}
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${stage === 0 ? 'active' : ''}`}
+            onClick={() => {
+              setPlaying(false);
+              setStage(0);
+            }}
+          >
+            1. Raw data
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${stage === 1 ? 'active' : ''}`}
+            onClick={() => {
+              setPlaying(false);
+              setStage(1);
+            }}
+          >
+            2. Place μ
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${stage >= 2 && stage <= 6 ? 'active' : ''}`}
+            onClick={() => {
+              setPlaying(false);
+              setStage((s) => (s >= 2 && s < 6 ? s + 1 : 2));
+            }}
+          >
+            3. Fill rows ({Math.min(5, filledRows)}/5)
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${stage === 7 ? 'active' : ''}`}
+            onClick={() => {
+              setPlaying(false);
+              setStage(7);
+            }}
+          >
+            4. Fit model
+          </button>
+        </div>
+      </div>
+
+      <div className="gn-readout" style={{ padding: '0.5rem 0.75rem' }}>
+        <strong className={stage === 7 ? 'gn-green' : stage === 0 ? 'gn-red' : 'gn-blue'}>
+          {stageCaption}
+        </strong>
+      </div>
+
+      {/* Animated SVG visualization */}
+      <div className="gn-plot-frame">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Animated kernel table construction and fit">
+          <defs>
+            <clipPath id="ch4-kt-clip">
+              <rect x={padL} y={padT} width={W - padL - padR} height={H - padT - padB} />
+            </clipPath>
+          </defs>
+
+          {[-4, -2, 0, 2, 4].map((gx) => (
+            <g key={gx}>
+              <line x1={sx(gx)} y1={padT} x2={sx(gx)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+              <text x={sx(gx)} y={H - 10} fontSize="11" fill="var(--text-muted)" textAnchor="middle">
+                {gx}
+              </text>
+            </g>
+          ))}
+          {[0, 0.5, 1, 1.5, 2].map((gy) => (
+            <g key={gy}>
+              <line
+                x1={padL}
+                y1={sy(gy)}
+                x2={W - padR}
+                y2={sy(gy)}
+                stroke={gy === 0 ? 'var(--text-muted)' : 'var(--gn-rule)'}
+                strokeDasharray={gy === 0 ? undefined : '3 4'}
+                strokeOpacity={gy === 0 ? 0.5 : 1}
+              />
+              <text x={padL - 8} y={sy(gy) + 4} fontSize="10.5" fill="var(--text-muted)" textAnchor="end">
+                {gy.toFixed(1)}
+              </text>
+            </g>
+          ))}
+
+          <g clipPath="url(#ch4-kt-clip)">
+            {/* Step 0: Plain linear regression (red dashed) showing why a straight line fails */}
+            {(stage === 0 || stage === 7) && (
+              <line
+                x1={sx(xMin)}
+                y1={sy(linW[0] + linW[1] * xMin)}
+                x2={sx(xMax)}
+                y2={sy(linW[0] + linW[1] * xMax)}
+                stroke="var(--gn-red)"
+                strokeWidth={stage === 0 ? 2.4 : 1.5}
+                strokeDasharray="6 4"
+                strokeOpacity={stage === 0 ? 0.9 : 0.45}
+              />
+            )}
+
+            {/* Step 1+: Show 3 landmark kernel curves & vertical μ pins */}
+            {stage >= 1 &&
+              KT_CENTRES.map((mu, m) => (
+                <g key={mu}>
+                  <line
+                    x1={sx(mu)}
+                    y1={padT}
+                    x2={sx(mu)}
+                    y2={sy(0)}
+                    stroke={KT_COLORS[m]}
+                    strokeWidth="1.2"
+                    strokeDasharray="3 3"
+                    strokeOpacity="0.45"
+                  />
+                  <path
+                    d={centreBasisPaths[m]}
+                    fill="none"
+                    stroke={KT_COLORS[m]}
+                    strokeWidth={stage === 7 ? 1.3 : 2.1}
+                    strokeOpacity={stage === 7 ? 0.35 : 0.85}
+                  />
+                  <text
+                    x={sx(mu)}
+                    y={padT + 12}
+                    fontSize="11"
+                    fontWeight="700"
+                    fill={KT_COLORS[m]}
+                    textAnchor="middle"
+                  >
+                    μ{m + 1}={mu}
+                  </text>
+                </g>
+              ))}
+
+            {/* Step 2..6: Highlight the active row being measured against all 3 centres */}
+            {activeRowIdx >= 0 && (
+              <g>
+                <line
+                  x1={sx(KT_PTS[activeRowIdx].x)}
+                  y1={padT}
+                  x2={sx(KT_PTS[activeRowIdx].x)}
+                  y2={sy(0)}
+                  stroke="var(--text)"
+                  strokeWidth="1.8"
+                  strokeDasharray="4 3"
+                />
+                {KT_CENTRES.map((mu, m) => {
+                  const val = evalKernel1D(kind, mu, KT_PTS[activeRowIdx].x);
+                  const dispY = kind === 'rbf' ? val : Math.min(2.2, val * 0.22);
+                  return (
+                    <circle
+                      key={`act-${m}`}
+                      cx={sx(KT_PTS[activeRowIdx].x)}
+                      cy={sy(dispY)}
+                      r="5.5"
+                      fill={KT_COLORS[m]}
+                      stroke="var(--surface)"
+                      strokeWidth="2"
+                    />
+                  );
+                })}
+              </g>
+            )}
+
+            {/* Step 7: Fitted kernel linear model curve (bright green!) + live query marker */}
+            {stage === 7 && (
+              <>
+                <path d={fittedPath} fill="none" stroke="var(--gn-green)" strokeWidth="3" />
+                <line
+                  x1={sx(queryX)}
+                  y1={padT}
+                  x2={sx(queryX)}
+                  y2={sy(0)}
+                  stroke="var(--gn-green)"
+                  strokeWidth="1.3"
+                  strokeDasharray="3 3"
+                />
+                <circle
+                  cx={sx(queryX)}
+                  cy={sy(Math.max(yMin, Math.min(yMax, queryPred)))}
+                  r="5.5"
+                  fill="var(--surface)"
+                  stroke="var(--gn-green)"
+                  strokeWidth="2.6"
+                />
+              </>
+            )}
+
+            {/* Observed blue data points */}
+            {KT_PTS.map((p, idx) => {
+              const isAct = idx === activeRowIdx;
+              return (
+                <g key={p.x}>
+                  {isAct && (
+                    <circle
+                      cx={sx(p.x)}
+                      cy={sy(p.y)}
+                      r="9.5"
+                      fill="none"
+                      stroke="var(--gn-blue)"
+                      strokeWidth="2"
+                    />
+                  )}
+                  <circle cx={sx(p.x)} cy={sy(p.y)} r="4.8" fill="var(--gn-blue)" />
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+      </div>
+
+      {/* Live Kernel Feature Table — EXACT same mental model as adding x²! */}
+      <div style={{ overflowX: 'auto' }}>
+        <table
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            fontSize: '0.82rem',
+            fontFamily: 'var(--font-mono)',
+          }}
+        >
+          <thead>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)', color: 'var(--text-muted)' }}>
+              <th style={{ textAlign: 'left', padding: '0.35rem 0.45rem' }} className="gn-blue">
+                x
+              </th>
+              <th style={{ textAlign: 'left', padding: '0.35rem 0.45rem' }} className="gn-blue">
+                y
+              </th>
+              <th style={{ textAlign: 'left', padding: '0.35rem 0.45rem' }}>Bias 1</th>
+              {KT_CENTRES.map((mu, m) => (
+                <th
+                  key={mu}
+                  style={{
+                    textAlign: 'left',
+                    padding: '0.35rem 0.45rem',
+                    color: KT_COLORS[m],
+                    background: 'var(--gn-green-soft)',
+                  }}
+                >
+                  κ(μ{m + 1}={mu}, x)
+                </th>
+              ))}
+              {stage === 7 && (
+                <th style={{ textAlign: 'left', padding: '0.35rem 0.45rem' }} className="gn-green">
+                  ŷ = w·ψ(x)
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {KT_PTS.map((p, i) => {
+              const rowFilled = i < filledRows;
+              const isAct = i === activeRowIdx;
+              const rowVals = kMatrix[i];
+              const pred = rowVals.reduce((a, v, j) => a + v * kWeights[j], 0);
+              return (
+                <tr
+                  key={p.x}
+                  onClick={() => {
+                    setPlaying(false);
+                    setStage(i + 2);
+                  }}
+                  style={{
+                    borderBottom: '1px solid var(--gn-rule)',
+                    background: isAct ? 'var(--gn-blue-soft)' : undefined,
+                    cursor: 'pointer',
+                    transition: 'background 0.2s ease',
+                  }}
+                  title="Click row to inspect how its kernel columns are computed"
+                >
+                  <td style={{ padding: '0.32rem 0.45rem', fontWeight: 700 }} className="gn-blue">
+                    {p.x}
+                  </td>
+                  <td style={{ padding: '0.32rem 0.45rem' }} className="gn-blue">
+                    {p.y.toFixed(1)}
+                  </td>
+                  <td style={{ padding: '0.32rem 0.45rem' }}>{rowFilled ? '1' : '—'}</td>
+                  {[1, 2, 3].map((col) => {
+                    const val = rowVals[col];
+                    const pct = Math.min(100, Math.round((val / maxCellVal) * 100));
+                    return (
+                      <td
+                        key={col}
+                        style={{
+                          padding: '0.32rem 0.45rem',
+                          position: 'relative',
+                        }}
+                      >
+                        {rowFilled ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                            <span style={{ minWidth: '38px', fontWeight: pct > 70 ? 700 : 500 }}>
+                              {val.toFixed(2)}
+                            </span>
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                height: '6px',
+                                width: '44px',
+                                background: 'var(--gn-rule)',
+                                borderRadius: '3px',
+                                overflow: 'hidden',
+                              }}
+                            >
+                              <span
+                                style={{
+                                  display: 'block',
+                                  height: '100%',
+                                  width: `${pct}%`,
+                                  background: KT_COLORS[col - 1],
+                                  transition: 'width 0.3s ease',
+                                }}
+                              />
+                            </span>
+                          </div>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)' }}>…</span>
+                        )}
+                      </td>
+                    );
+                  })}
+                  {stage === 7 && (
+                    <td style={{ padding: '0.32rem 0.45rem', fontWeight: 700 }} className="gn-green">
+                      {pred.toFixed(2)}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+
+            {/* Live Query Row in Stage 7 */}
+            {stage === 7 && (
+              <tr style={{ background: 'var(--gn-green-soft)' }}>
+                <td style={{ padding: '0.36rem 0.45rem', fontWeight: 700 }} className="gn-green">
+                  x={queryX.toFixed(1)}
+                </td>
+                <td style={{ padding: '0.36rem 0.45rem', color: 'var(--text-muted)' }}>?</td>
+                <td style={{ padding: '0.36rem 0.45rem' }}>1</td>
+                {[1, 2, 3].map((col) => (
+                  <td key={col} style={{ padding: '0.36rem 0.45rem', fontWeight: 600 }}>
+                    {queryFeatures[col].toFixed(2)}
+                  </td>
+                ))}
+                <td style={{ padding: '0.36rem 0.45rem', fontWeight: 700 }} className="gn-green">
+                  {queryPred.toFixed(2)}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Live formula readout for the active row OR fitted weights + query slider */}
+      {activeRowIdx >= 0 && (
+        <div className="gn-readout">
+          <div>
+            <strong>
+              Row {activeRowIdx + 1} (x = {KT_PTS[activeRowIdx].x}):
+            </strong>{' '}
+            {KT_CENTRES.map((mu, m) => {
+              const v = evalKernel1D(kind, mu, KT_PTS[activeRowIdx].x);
+              return (
+                <span key={mu} style={{ marginRight: '0.85rem', color: KT_COLORS[m] }}>
+                  κ({mu}, {KT_PTS[activeRowIdx].x}) = <strong>{v.toFixed(2)}</strong>
+                </span>
+              );
+            })}
+          </div>
+          <div>
+            {kind === 'rbf'
+              ? 'Notice: when x sits right on μ, similarity = 1.00; when x is far from μ, similarity drops toward 0!'
+              : 'Notice: one tiny formula (x·μ/4 + 1)² fills each column directly — no explicit φ(x) expansion needed!'}
+          </div>
+        </div>
+      )}
+
+      {stage === 7 && (
+        <>
+          <div className="gn-controls-quiet">
+            <label className="gn-slider-row">
+              <span>Test x</span>
+              <input
+                type="range"
+                min={-4.5}
+                max={4.5}
+                step={0.1}
+                value={queryX}
+                onChange={(e) => setQueryX(Number(e.target.value))}
+              />
+              <span className="gn-slider-val">{queryX.toFixed(1)}</span>
+            </label>
+          </div>
+          <div className="gn-readout">
+            <div>
+              <strong>Solved weights from w = (XᵀX)⁻¹Xᵀy:</strong>{' '}
+              <span className="gn-green">
+                w = [{kWeights.map((v) => v.toFixed(2)).join(', ')}]ᵀ
+              </span>
+            </div>
+            <div>
+              Plain linear loss <span className="gn-red">L = {linLoss.toFixed(3)}</span> → Kernel table
+              loss <span className={kLoss < 0.05 ? 'gn-green' : 'gn-red'}>L = {kLoss.toFixed(3)}</span>.
+              Notice how the <strong>RBF kernel table</strong> fits both bumps effortlessly, while the
+              degree-2 polynomial kernel can only bend once!
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { QuizSection, type QuizQuestion } from '../components/ExamTools';
 import { MathFormula } from '../components/Math';
 import {
   FeatureExplosionLab,
+  KernelTableWalkthrough,
   PolyBasisWalkthrough,
   PolyKernelTrickLab,
   PolyOverfitDataLab,
@@ -227,25 +228,64 @@ export function Chapter04() {
 
       <div className="gn-flow">
         <section className="gn-row">
-          <div className="gn-label gn-label-green">Kernel definition</div>
+          <div className="gn-label gn-label-blue">What columns?</div>
+          <div className="gn-body">
+            <p className="gn-note">
+              Think of a kernel in the <strong>exact same table mindset</strong> as polynomial basis
+              expansion — only the <em>recipe for the new columns</em> changes:
+            </p>
+            <div className="gn-matrix-block">
+              <div className="gn-matrix-line">
+                <span className="gn-matrix-tag">Plain linear</span>
+                <div>
+                  Columns <MathFormula tex="[1,\; x]" /> → only fits straight lines.
+                </div>
+              </div>
+              <div className="gn-matrix-line">
+                <span className="gn-matrix-tag gn-blue">Polynomial basis</span>
+                <div>
+                  Adds power columns <MathFormula tex="[1,\; x,\; x^2,\; \dots]" /> → explodes as{' '}
+                  <span className="gn-red"><MathFormula tex="O(D^p)" /></span> in high dimensions.
+                </div>
+              </div>
+              <div className="gn-matrix-line">
+                <span className="gn-matrix-tag gn-green">Kernel basis</span>
+                <div>
+                  Pick <MathFormula tex="M" /> landmarks{' '}
+                  <span className="gn-blue"><MathFormula tex="\boldsymbol{\mu}_1, \dots, \boldsymbol{\mu}_M" /></span>{' '}
+                  and add <strong>similarity columns</strong>{' '}
+                  <span className="gn-green">
+                    <MathFormula tex="[1,\; \kappa(\boldsymbol{\mu}_1,\mathbf{x}),\; \dots,\; \kappa(\boldsymbol{\mu}_M,\mathbf{x})]" />
+                  </span>
+                  , then run the <strong>exact same</strong>{' '}
+                  <MathFormula tex="\mathbf{w}=(X^\top X)^{-1}X^\top\mathbf{y}" />!
+                </div>
+              </div>
+            </div>
+            <KernelTableWalkthrough />
+          </div>
+        </section>
+
+        <section className="gn-row">
+          <div className="gn-label gn-label-green">The kernel trick</div>
           <div className="gn-body gn-math-lg">
             <div className="gn-green">
               <MathFormula tex="\kappa(\mathbf{x}', \mathbf{x}) = \phi(\mathbf{x}') \cdot \phi(\mathbf{x})" display />
             </div>
             <p className="gn-note">
-              A <strong>kernel</strong> computes the dot product in an expanded feature space{' '}
-              <MathFormula tex="\phi(\mathbf{x})" /> directly from the original inputs{' '}
-              <span className="gn-blue">
-                <MathFormula tex="\mathbf{x}, \mathbf{x}'" />
-              </span>{' '}
-              — without ever constructing the huge vectors <MathFormula tex="\phi(\mathbf{x})" />. This
-              shortcut is the <strong className="gn-green">kernel trick</strong>.
+              Why call that similarity function a <strong>kernel</strong>? Because behind the scenes,{' '}
+              <span className="gn-green"><MathFormula tex="\kappa(\boldsymbol{\mu}_m, \mathbf{x})" /></span>{' '}
+              equals the dot product <MathFormula tex="\phi(\boldsymbol{\mu}_m)\cdot\phi(\mathbf{x})" />{' '}
+              in a huge (or even infinite-dimensional!) expanded feature space — computed directly from{' '}
+              <span className="gn-blue"><MathFormula tex="\boldsymbol{\mu}_m, \mathbf{x}" /></span> in one
+              fast step, without ever writing out <MathFormula tex="\phi(\mathbf{x})" />. That shortcut is
+              the <strong className="gn-green">kernel trick</strong>.
             </p>
           </div>
         </section>
 
         <section className="gn-row">
-          <div className="gn-label gn-label-blue">Kernel features</div>
+          <div className="gn-label gn-label-blue">Kernel model</div>
           <div className="gn-body gn-math-lg">
             <div className="gn-blue">
               <MathFormula
@@ -260,14 +300,12 @@ export function Chapter04() {
               />
             </div>
             <p className="gn-note">
-              Pick <MathFormula tex="M" /> <strong>centre points</strong>{' '}
+              The centres{' '}
               <span className="gn-blue">
                 <MathFormula tex="\boldsymbol{\mu}_1, \dots, \boldsymbol{\mu}_M" />
               </span>{' '}
-              (hyperparameters). Each feature measures the kernel similarity between{' '}
-              <MathFormula tex="\mathbf{x}" /> and one centre, keeping the model linear in{' '}
-              <MathFormula tex="\mathbf{w}" />. Kernels also extend to non-vector data (string, graph, and
-              tree kernels; revisited in SVMs).
+              are hyperparameters (often set to the training points themselves). Kernels also work on
+              non-vector data (string, graph, and tree kernels; revisited in SVMs).
             </p>
           </div>
         </section>
