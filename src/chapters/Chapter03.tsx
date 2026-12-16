@@ -6,6 +6,7 @@ import {
   CompactOutlierDemo,
   compute1DStats,
   DEFAULT_EX23_PTS,
+  FormulaVsTrainingDemo,
   SideBySideRegressionPlots,
   type DataPt,
 } from '../components/ch3/LinearRegressionLabs';
@@ -176,9 +177,48 @@ export function Chapter03() {
           </div>
         </section>
 
+        {/* 2.5 Two Ways to Find the Weights */}
+        <section className="gn-row">
+          <div className="gn-label gn-label-blue">2 ways to find w</div>
+          <div className="gn-body">
+            <p className="gn-note">
+              Once you have the loss <MathFormula tex="L(\mathbf{w})" />, there are{' '}
+              <strong>two ways</strong> to find the optimal weights <MathFormula tex="\mathbf{w}^*" />{' '}
+              — both reach the <strong>exact same minimum</strong>:
+            </p>
+            <div className="gn-matrix-block">
+              <div className="gn-matrix-line">
+                <span className="gn-matrix-tag gn-blue">Way 1 · Formula</span>
+                <div>
+                  <strong>Closed-form (one-shot):</strong> set{' '}
+                  <MathFormula tex="\nabla_{\mathbf{w}} L = \mathbf{0}" /> and jump straight to{' '}
+                  <span className="gn-green">
+                    <MathFormula tex="\mathbf{w} = (X^\top X)^{-1}X^\top\mathbf{y}" />
+                  </span>
+                  . No loop, no learning rate! <em>Limitation:</em> inverting{' '}
+                  <MathFormula tex="(D+1)\times(D+1)" /> costs <MathFormula tex="O(D^3)" />, fails if{' '}
+                  <MathFormula tex="X^\top X" /> is singular, and does not exist for Huber or LASSO.
+                </div>
+              </div>
+              <div className="gn-matrix-line">
+                <span className="gn-matrix-tag gn-green">Way 2 · Training</span>
+                <div>
+                  <strong>Iterative (Gradient Descent · Ch. 11):</strong> start from a guess{' '}
+                  <MathFormula tex="\mathbf{w}^{(0)}" /> and repeatedly step downhill:{' '}
+                  <span className="gn-green">
+                    <MathFormula tex="\mathbf{w}^{(t+1)} = \mathbf{w}^{(t)} - \eta\,\nabla_{\mathbf{w}} L(\mathbf{w}^{(t)})" />
+                  </span>
+                  . No matrix inverse, scales to huge <MathFormula tex="D, N" />, and works on any
+                  differentiable loss (Huber, neural nets).
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* 3. Finding the Weights — One-Feature Formulas Kept Together */}
         <section className="gn-row">
-          <div className="gn-label">1D weights</div>
+          <div className="gn-label">Way 1 · 1D formula</div>
           <div className="gn-body">
             <p className="gn-note">
               Set <MathFormula tex="\frac{\partial L}{\partial w_0}=0" /> and{' '}
@@ -244,7 +284,7 @@ export function Chapter03() {
 
         {/* 4. Compact Matrix Form Block */}
         <section className="gn-row">
-          <div className="gn-label gn-label-blue">Matrix form</div>
+          <div className="gn-label gn-label-blue">Way 1 · Matrix form</div>
           <div className="gn-body">
             <p className="gn-note">
               For <MathFormula tex="D" /> features (or basis terms like <MathFormula tex="[1,\, x,\, x^2]" />), prepend{' '}
@@ -311,6 +351,22 @@ export function Chapter03() {
                 />
               </div>
             </details>
+          </div>
+        </section>
+
+        {/* 5. Way 2: Iterative Training (Gradient Descent) */}
+        <section className="gn-row">
+          <div className="gn-label gn-label-green">Way 2 · Training</div>
+          <div className="gn-body">
+            <p className="gn-note">
+              Instead of solving <MathFormula tex="\nabla L = \mathbf{0}" /> directly, start at{' '}
+              <MathFormula tex="(w_0, w_1) = (0, 0)" /> and nudge the weights downhill with{' '}
+              <MathFormula tex="\mathbf{w} \leftarrow \mathbf{w} - \eta\,\nabla_{\mathbf{w}} L(\mathbf{w})" />.
+              Press <strong>▶ Train</strong> (or <strong>Step +1</strong>) to watch iterative training
+              walk right onto the exact same line as Way 1&rsquo;s formula (deep dive in{' '}
+              <strong>Chapter 11</strong>):
+            </p>
+            <FormulaVsTrainingDemo pts={pts} />
           </div>
         </section>
       </div>

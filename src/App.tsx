@@ -7,6 +7,8 @@ import { Chapter05 } from './chapters/Chapter05';
 import { Chapter06 } from './chapters/Chapter06';
 import { Chapter07 } from './chapters/Chapter07';
 import { Chapter08 } from './chapters/Chapter08';
+import { Chapter09 } from './chapters/Chapter09';
+import { Chapter10 } from './chapters/Chapter10';
 import { UpcomingChapter } from './chapters/UpcomingChapter';
 import { Layout } from './components/Layout';
 import { SYLLABUS } from './data/syllabus';
@@ -98,6 +100,10 @@ export function App() {
         <Chapter07 />
       ) : activeChapter.id === 8 ? (
         <Chapter08 />
+      ) : activeChapter.id === 9 ? (
+        <Chapter09 />
+      ) : activeChapter.id === 10 ? (
+        <Chapter10 />
       ) : (
         <UpcomingChapter
           chapter={activeChapter}

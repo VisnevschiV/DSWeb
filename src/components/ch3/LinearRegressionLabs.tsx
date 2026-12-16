@@ -1,4 +1,4 @@
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { MathFormula } from '../Math';
 
 export type DataPt = { x: number; y: number };
@@ -807,6 +807,268 @@ export function CompactOutlierDemo() {
           tex="h_{\lambda,\mu}(z) = \begin{cases} \mu z^2 & |z| < \tfrac{\lambda}{2\mu} \\ \lambda\!\left(|z| - \tfrac{\lambda}{4\mu}\right) & |z| \ge \tfrac{\lambda}{2\mu} \end{cases}, \qquad \nabla_{\mathbf{w}} L = -\frac{1}{N}\sum_{i=1}^N h'_{\lambda,\mu}(y_i - \mathbf{w}^\top \mathbf{x}_i)\,\mathbf{x}_i"
           display
         />
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   WAY 1 (CLOSED-FORM FORMULA) VS WAY 2 (ITERATIVE TRAINING / GD)
+   Uses the exact same `pts` as the top plots so the user sees both
+   approaches converge to the EXACT same weights (w₀*, w₁*).
+   ══════════════════════════════════════════════════════════════════ */
+
+function compute1DGradAndLoss(pts: DataPt[], w0: number, w1: number) {
+  const n = Math.max(1, pts.length);
+  let g0 = 0;
+  let g1 = 0;
+  let loss = 0;
+  for (const p of pts) {
+    const r = w0 + w1 * p.x - p.y;
+    g0 += r;
+    g1 += r * p.x;
+    loss += r * r;
+  }
+  return { g0: g0 / n, g1: g1 / n, loss: loss / (2 * n) };
+}
+
+export function FormulaVsTrainingDemo({ pts }: { pts: DataPt[] }) {
+  const exact = useMemo(() => compute1DStats(pts), [pts]);
+  const [lr, setLr] = useState(0.04);
+  const [state, setState] = useState<{ w0: number; w1: number; step: number; hist: number[] }>(() => {
+    const init = compute1DGradAndLoss(pts, 0, 0);
+    return { w0: 0, w1: 0, step: 0, hist: [init.loss] };
+  });
+  const [playing, setPlaying] = useState(false);
+
+  // Reset if user changes points
+  useEffect(() => {
+    setPlaying(false);
+    const init = compute1DGradAndLoss(pts, 0, 0);
+    setState({ w0: 0, w1: 0, step: 0, hist: [init.loss] });
+  }, [pts]);
+
+  const advance = (count: number) => {
+    setState((prev) => {
+      let { w0, w1, step } = prev;
+      const hist = [...prev.hist];
+      for (let k = 0; k < count; k++) {
+        const { g0, g1 } = compute1DGradAndLoss(pts, w0, w1);
+        w0 -= lr * g0;
+        w1 -= lr * g1;
+        step += 1;
+        if (!Number.isFinite(w0) || !Number.isFinite(w1)) break;
+        if (k === count - 1 || count === 1) {
+          const { loss } = compute1DGradAndLoss(pts, w0, w1);
+          hist.push(loss);
+        }
+      }
+      return { w0, w1, step, hist: hist.slice(-80) };
+    });
+  };
+
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => {
+      setState((prev) => {
+        if (prev.step >= 800) {
+          setPlaying(false);
+          return prev;
+        }
+        let { w0, w1, step } = prev;
+        const hist = [...prev.hist];
+        for (let k = 0; k < 10; k++) {
+          const { g0, g1 } = compute1DGradAndLoss(pts, w0, w1);
+          w0 -= lr * g0;
+          w1 -= lr * g1;
+          step += 1;
+        }
+        const { loss } = compute1DGradAndLoss(pts, w0, w1);
+        hist.push(loss);
+        return { w0, w1, step, hist: hist.slice(-80) };
+      });
+    }, 65);
+    return () => window.clearInterval(id);
+  }, [playing, pts, lr]);
+
+  const cur = compute1DGradAndLoss(pts, state.w0, state.w1);
+  const exactLoss = compute1DGradAndLoss(pts, exact.w0, exact.w1).loss;
+
+  const W = 310;
+  const H = 195;
+  const padL = 34;
+  const padR = 14;
+  const padT = 14;
+  const padB = 26;
+  const xMin = 0;
+  const xMax = 10;
+  const yMin = 0;
+  const yMax = 12;
+  const sx = (x: number) => padL + ((x - xMin) / (xMax - xMin)) * (W - padL - padR);
+  const sy = (y: number) => padT + ((yMax - y) / (yMax - yMin)) * (H - padT - padB);
+
+  const maxHistLoss = Math.max(exactLoss + 1, state.hist[0] ?? 10);
+  const lossPath = state.hist
+    .map((lv, idx) => {
+      const lx = padL + (idx / Math.max(1, state.hist.length - 1)) * (W - padL - padR);
+      const ly = padT + ((maxHistLoss - Math.min(maxHistLoss, lv)) / maxHistLoss) * (H - padT - padB);
+      return `${idx === 0 ? 'M' : 'L'} ${lx.toFixed(1)} ${ly.toFixed(1)}`;
+    })
+    .join(' ');
+  const exactLossY = padT + ((maxHistLoss - Math.min(maxHistLoss, exactLoss)) / maxHistLoss) * (H - padT - padB);
+
+  return (
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          Live comparison: Closed-Form Formula vs. Iterative Training (Gradient Descent)
+        </span>
+        <div className="gn-btn-row">
+          <button
+            type="button"
+            className={`gn-link-btn ${playing ? 'active' : ''}`}
+            onClick={() => setPlaying((p) => !p)}
+          >
+            {playing ? '⏸ Pause' : '▶ Train (animate)'}
+          </button>
+          <button
+            type="button"
+            className="gn-link-btn"
+            onClick={() => {
+              setPlaying(false);
+              advance(1);
+            }}
+          >
+            Step +1
+          </button>
+          <button
+            type="button"
+            className="gn-link-btn"
+            onClick={() => {
+              setPlaying(false);
+              advance(100);
+            }}
+          >
+            +100 steps
+          </button>
+          <button
+            type="button"
+            className="gn-link-btn"
+            onClick={() => {
+              setPlaying(false);
+              const init = compute1DGradAndLoss(pts, 0, 0);
+              setState({ w0: 0, w1: 0, step: 0, hist: [init.loss] });
+            }}
+          >
+            Reset to (0, 0)
+          </button>
+        </div>
+      </div>
+
+      <div className="gn-plots-grid">
+        {/* Left: Line walking into place toward the exact formula line */}
+        <div className="gn-plot-col">
+          <div className="gn-plot-heading">
+            <h2>Line Walking Toward Exact Formula</h2>
+          </div>
+          <div className="gn-plot-frame">
+            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Iterative training line converging to exact closed form line">
+              {[0, 2, 4, 6, 8, 10].map((gx) => (
+                <line key={gx} x1={sx(gx)} y1={padT} x2={sx(gx)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+              ))}
+              {[0, 4, 8, 12].map((gy) => (
+                <line key={gy} x1={padL} y1={sy(gy)} x2={W - padR} y2={sy(gy)} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+              ))}
+              {/* Way 1 exact closed-form target line (blue dashed) */}
+              <line
+                x1={sx(xMin)}
+                y1={sy(exact.w0 + exact.w1 * xMin)}
+                x2={sx(xMax)}
+                y2={sy(exact.w0 + exact.w1 * xMax)}
+                stroke="var(--gn-blue)"
+                strokeWidth="2"
+                strokeDasharray="5 4"
+              />
+              {/* Way 2 iterative GD line (green solid) */}
+              <line
+                x1={sx(xMin)}
+                y1={sy(state.w0 + state.w1 * xMin)}
+                x2={sx(xMax)}
+                y2={sy(state.w0 + state.w1 * xMax)}
+                stroke="var(--gn-green)"
+                strokeWidth="2.6"
+              />
+              {pts.map((p, i) => (
+                <circle key={i} cx={sx(p.x)} cy={sy(p.y)} r="4" fill="var(--gn-blue)" />
+              ))}
+              <g transform={`translate(${padL + 6}, ${padT + 4})`}>
+                <rect x="0" y="0" width="136" height="32" rx="5" fill="var(--surface)" stroke="var(--gn-rule)" />
+                <line x1="7" y1="11" x2="21" y2="11" stroke="var(--gn-blue)" strokeWidth="2" strokeDasharray="4 2" />
+                <text x="26" y="14" fontSize="9" fill="var(--text)">Way 1: Formula (1 shot)</text>
+                <line x1="7" y1="23" x2="21" y2="23" stroke="var(--gn-green)" strokeWidth="2.4" />
+                <text x="26" y="26" fontSize="9" fill="var(--text)">Way 2: Trained (t={state.step})</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        {/* Right: Loss L(w) dropping toward the exact minimum */}
+        <div className="gn-plot-col">
+          <div className="gn-plot-heading">
+            <h2>Loss L Dropping Across Steps</h2>
+          </div>
+          <div className="gn-plot-frame">
+            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Loss dropping during iterative gradient descent">
+              <line
+                x1={padL}
+                y1={exactLossY}
+                x2={W - padR}
+                y2={exactLossY}
+                stroke="var(--gn-blue)"
+                strokeWidth="1.5"
+                strokeDasharray="5 4"
+              />
+              <text x={W - padR - 4} y={exactLossY - 5} fontSize="9.5" fill="var(--gn-blue)" textAnchor="end">
+                Way 1 min L* = {exactLoss.toFixed(2)}
+              </text>
+              {state.hist.length > 1 && (
+                <path d={lossPath} fill="none" stroke="var(--gn-red)" strokeWidth="2.4" />
+              )}
+              <text x={padL + 6} y={padT + 14} fontSize="10" fill="var(--gn-red)" fontWeight="700">
+                Current L = {cur.loss.toFixed(2)}
+              </text>
+              <text x={(padL + W - padR) / 2} y={H - 6} fontSize="9.5" fill="var(--text-muted)" textAnchor="middle">
+                Training step t = {state.step}
+              </text>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <div className="gn-controls-quiet">
+        <label className="gn-slider-row">
+          <span>Step η</span>
+          <input
+            type="range"
+            min={0.005}
+            max={0.07}
+            step={0.005}
+            value={lr}
+            onChange={(e) => setLr(Number(e.target.value))}
+          />
+          <span className="gn-slider-val">{lr.toFixed(3)}</span>
+        </label>
+      </div>
+
+      <div className="gn-readout">
+        <div>
+          <strong className="gn-blue">Way 1 (Formula — instant):</strong> w₀ = {exact.w0.toFixed(3)}, w₁ ={' '}
+          {exact.w1.toFixed(3)} · L* = {exactLoss.toFixed(3)}
+        </div>
+        <div>
+          <strong className="gn-green">Way 2 (Trained — step {state.step}):</strong> w₀ = {state.w0.toFixed(3)}, w₁ ={' '}
+          {state.w1.toFixed(3)} · L = <span className="gn-red">{cur.loss.toFixed(3)}</span>
+        </div>
       </div>
     </div>
   );
