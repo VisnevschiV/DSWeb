@@ -6,7 +6,7 @@ import {
   type QuizQuestion,
 } from '../components/ExamTools';
 import { MathFormula } from '../components/Math';
-import { PerceptronLab } from '../components/PerceptronLab';
+import { PerceptronLab, PerceptronLogicGatesLab } from '../components/PerceptronLab';
 import { RegressionGallery } from '../components/RegressionGallery';
 
 const CH1_FLASHCARDS: FlashcardItem[] = [
@@ -323,6 +323,7 @@ export function Chapter01() {
         </p>
 
         <PerceptronLab />
+        <PerceptronLogicGatesLab />
       </section>
 
       {/* Section 5: Quick Self-Check */}

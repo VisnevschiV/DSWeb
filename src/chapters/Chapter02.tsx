@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { QuizSection, type QuizQuestion } from '../components/ExamTools';
 import { MathFormula } from '../components/Math';
 import {
+  DistanceMetricsLab,
   EigenTransformLab,
   NormsAndDotLab,
   PsdCheckerLab,
@@ -85,6 +86,20 @@ const CH2_QUIZ: QuizQuestion[] = [
     correctIndex: 0,
     explanation:
       'Adding +5 contributes 0 variance. Var(2X) + Var(−Y) = 4·Var(X) + (−1)²·Var(Y) = 16 + 1 = 17.',
+  },
+  {
+    id: 'c2-q7',
+    question:
+      'If two vectors x̂, ŷ are L2-normalised to unit length (‖x̂‖₂ = ‖ŷ‖₂ = 1), how is their squared L2 distance related to cosine distance d_cos = 1 − cos θ?',
+    options: [
+      '‖x̂ − ŷ‖₂² = d_cos(x̂, ŷ)',
+      '‖x̂ − ŷ‖₂² = 2 · d_cos(x̂, ŷ)',
+      '‖x̂ − ŷ‖₂² = √(d_cos(x̂, ŷ))',
+      'They are unrelated even after normalisation',
+    ],
+    correctIndex: 1,
+    explanation:
+      '‖x̂ − ŷ‖₂² = ‖x̂‖₂² + ‖ŷ‖₂² − 2 x̂·ŷ = 1 + 1 − 2 cos θ = 2(1 − cos θ) = 2 · d_cos. Therefore both give the exact same nearest-neighbour ranking on unit-normalised data.',
   },
 ];
 
@@ -246,6 +261,208 @@ export function Chapter02() {
                 </div>
 
                 <NormsAndDotLab />
+              </div>
+            </div>
+
+            {/* Distance Functions (Norms & Inner Products applied — Ex. Sheet 2 k-NN, RBF Kernels, Clustering) */}
+            <div className="gn-row">
+              <div className="gn-label gn-label-blue">Distance functions</div>
+              <div className="gn-body">
+                <p className="gn-note" style={{ marginTop: 0 }}>
+                  Distances measure how far apart two data points{' '}
+                  <MathFormula tex="\mathbf{x}, \mathbf{y} \in \mathbb{R}^D" /> are — used directly in{' '}
+                  <strong>k-NN (Ex. Sheet 2)</strong>, <strong>RBF kernels (Ch. 4)</strong>, and{' '}
+                  <strong>clustering</strong>.
+                </p>
+
+                <div style={{ overflowX: 'auto', margin: '0.6rem 0 0.9rem' }}>
+                  <table
+                    style={{
+                      width: '100%',
+                      borderCollapse: 'collapse',
+                      fontSize: '0.88rem',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <thead>
+                      <tr style={{ borderBottom: '2px solid var(--border-strong)', textAlign: 'left' }}>
+                        <th style={{ padding: '0.45rem 0.6rem' }}>Distance</th>
+                        <th style={{ padding: '0.45rem 0.6rem' }}>Formula</th>
+                        <th style={{ padding: '0.45rem 0.6rem' }}>When to use</th>
+                        <th style={{ padding: '0.45rem 0.6rem' }}>Problems / pitfalls</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                        <td style={{ padding: '0.5rem 0.6rem', fontWeight: 700 }} className="gn-blue">
+                          Euclidean (<MathFormula tex="\ell_2" />)
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          <MathFormula tex="\sqrt{\sum_{i=1}^D (x_i - y_i)^2}" />
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          Low-to-medium <MathFormula tex="D" /> continuous spatial/physical features on comparable scales.
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem', color: 'var(--text-secondary)' }}>
+                          <strong>Scale-sensitive</strong> (standardise first!); suffers from curse of dimensionality in high{' '}
+                          <MathFormula tex="D" />; expensive <MathFormula tex="\sqrt{\cdot}" />.
+                        </td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                        <td style={{ padding: '0.5rem 0.6rem', fontWeight: 700 }} className="gn-blue">
+                          Squared <MathFormula tex="\ell_2^2" />
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          <MathFormula tex="\sum_{i=1}^D (x_i - y_i)^2" />
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          Fast k-NN search, k-means, MSE loss, and RBF kernels (skips <MathFormula tex="\sqrt{\cdot}" />).
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem', color: 'var(--text-secondary)' }}>
+                          <strong>Not a true metric</strong> (violates triangle inequality); squares large gaps so{' '}
+                          <strong>outliers dominate</strong>.
+                        </td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                        <td style={{ padding: '0.5rem 0.6rem', fontWeight: 700, color: '#d97706' }}>
+                          Cosine distance
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          <MathFormula tex="1 - \frac{\mathbf{x}\cdot\mathbf{y}}{\|\mathbf{x}\|_2\|\mathbf{y}\|_2} \in [0,2]" />
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          Text (TF-IDF / BoW), embeddings, sparse high-<MathFormula tex="D" /> vectors where{' '}
+                          <strong>direction</strong> matters more than length.
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem', color: 'var(--text-secondary)' }}>
+                          <strong>Ignores magnitude</strong> (<MathFormula tex="(1,1)" /> and <MathFormula tex="(100,100)" />{' '}
+                          have distance 0); <strong>undefined for 0-vector</strong>; violates triangle inequality.
+                        </td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                        <td style={{ padding: '0.5rem 0.6rem', fontWeight: 700 }} className="gn-red">
+                          Manhattan (<MathFormula tex="\ell_1" />)
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          <MathFormula tex="\sum_{i=1}^D |x_i - y_i|" />
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          Grid-like/independent features, high-<MathFormula tex="D" /> data, or datasets with{' '}
+                          <strong>outliers</strong>.
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem', color: 'var(--text-secondary)' }}>
+                          Not rotation-invariant; non-differentiable at 0; still scale-sensitive.
+                        </td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                        <td style={{ padding: '0.5rem 0.6rem', fontWeight: 700 }}>
+                          Chebyshev (<MathFormula tex="\ell_\infty" />)
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          <MathFormula tex="\max_i |x_i - y_i|" />
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          Worst-case single-feature error (e.g., chess king moves, max tolerance checks).
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem', color: 'var(--text-secondary)' }}>
+                          Completely ignores all smaller coordinates — <strong>1 noisy feature</strong> decides the entire distance.
+                        </td>
+                      </tr>
+                      <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                        <td style={{ padding: '0.5rem 0.6rem', fontWeight: 700 }}>
+                          Minkowski (<MathFormula tex="\ell_p" />)
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          <MathFormula tex="\left(\sum_{i=1}^D |x_i - y_i|^p\right)^{1/p}" />
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          General family unifying <MathFormula tex="\ell_1" /> (<MathFormula tex="p=1" />),{' '}
+                          <MathFormula tex="\ell_2" /> (<MathFormula tex="p=2" />), and{' '}
+                          <MathFormula tex="\ell_\infty" /> (<MathFormula tex="p\to\infty" />).
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem', color: 'var(--text-secondary)' }}>
+                          Extra hyperparameter <MathFormula tex="p" />; for <MathFormula tex="0<p<1" /> it is not a metric.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style={{ padding: '0.5rem 0.6rem', fontWeight: 700 }} className="gn-green">
+                          Hamming
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          <MathFormula tex="\sum_{i=1}^D \mathbb{I}(x_i \neq y_i)" />
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem' }}>
+                          Binary vectors, one-hot categorical features, or equal-length strings.
+                        </td>
+                        <td style={{ padding: '0.5rem 0.6rem', color: 'var(--text-secondary)' }}>
+                          Treats any mismatch equally (no notion of numeric closeness like 1 vs 2 vs 100).
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <p className="gn-note" style={{ marginTop: 0 }}>
+                  <em>Bonus (correlated features):</em>{' '}
+                  <strong>Mahalanobis distance</strong>{' '}
+                  <MathFormula tex="\sqrt{(\mathbf{x}-\mathbf{y})^\top \Sigma^{-1} (\mathbf{x}-\mathbf{y})}" /> accounts for
+                  feature variances and correlations (needs invertible <MathFormula tex="\Sigma" />).
+                </p>
+
+                {/* Direct Exam Q&A block answering Ex. Sheet 2 */}
+                <div className="gn-matrix-block">
+                  <div className="gn-matrix-line">
+                    <span className="gn-matrix-tag gn-blue">
+                      Plain <MathFormula tex="\ell_2" /> vs. <MathFormula tex="\ell_2^2" />
+                      <br />
+                      Accuracy
+                    </span>
+                    <div>
+                      <strong>Identical nearest-neighbour ranking!</strong> Because{' '}
+                      <MathFormula tex="f(d)=d^2" /> is strictly increasing on <MathFormula tex="d \ge 0" />,{' '}
+                      <MathFormula tex="\|\mathbf{x}-\mathbf{y}\|_2 < \|\mathbf{x}-\mathbf{z}\|_2 \iff \|\mathbf{x}-\mathbf{y}\|_2^2 < \|\mathbf{x}-\mathbf{z}\|_2^2" />
+                      . <em>Caveat:</em> in distance-weighted k-NN or regression losses (MSE vs RMSE), squaring changes relative
+                      weights and penalises outliers quadratically.
+                    </div>
+                  </div>
+                  <div className="gn-matrix-line">
+                    <span className="gn-matrix-tag gn-green">
+                      Plain <MathFormula tex="\ell_2" /> vs. <MathFormula tex="\ell_2^2" />
+                      <br />
+                      Computation
+                    </span>
+                    <div>
+                      <strong><MathFormula tex="\ell_2^2" /> is faster &amp; smoother:</strong> it avoids computing{' '}
+                      <MathFormula tex="\sqrt{\cdot}" /> for every pair of points, and its gradient{' '}
+                      <MathFormula tex="2(\mathbf{x}-\mathbf{y})" /> is well-defined everywhere (whereas{' '}
+                      <MathFormula tex="\nabla\|\mathbf{x}-\mathbf{y}\|_2" /> divides by 0 when{' '}
+                      <MathFormula tex="\mathbf{x}=\mathbf{y}" />).
+                    </div>
+                  </div>
+                  <div className="gn-matrix-line">
+                    <span className="gn-matrix-tag gn-red">
+                      Cosine ↔ <MathFormula tex="\ell_2^2" />
+                      <br />
+                      Exact Link
+                    </span>
+                    <div>
+                      Expand squared <MathFormula tex="\ell_2" />:{' '}
+                      <MathFormula tex="\|\mathbf{x}-\mathbf{y}\|_2^2 = \|\mathbf{x}\|_2^2 + \|\mathbf{y}\|_2^2 - 2\,\mathbf{x}\cdot\mathbf{y}" />.
+                      If both vectors are <strong><MathFormula tex="\ell_2" />-normalised</strong> (
+                      <MathFormula tex="\hat{\mathbf{x}} = \mathbf{x}/\|\mathbf{x}\|_2,\;\|\hat{\mathbf{x}}\|_2 = \|\hat{\mathbf{y}}\|_2 = 1" />):
+                      <div className="gn-math-lg gn-green" style={{ marginTop: '0.25rem' }}>
+                        <MathFormula
+                          tex="\|\hat{\mathbf{x}} - \hat{\mathbf{y}}\|_2^2 = 1 + 1 - 2\cos\theta = 2(1 - \cos\theta) = 2\,d_{\cos}(\mathbf{x},\mathbf{y})"
+                          display
+                        />
+                      </div>
+                      So on unit-normalised data, <strong>squared <MathFormula tex="\ell_2" /> is exactly twice the cosine distance</strong>{' '}
+                      (same nearest neighbours!). Without normalisation they differ whenever vector lengths differ.
+                    </div>
+                  </div>
+                </div>
+
+                <DistanceMetricsLab />
               </div>
             </div>
 
@@ -614,7 +831,7 @@ export function Chapter02() {
 
       {/* ── Expandable Self-Check (Quietly Below Main Path) ── */}
       <details className="gn-details" style={{ borderTop: 'none', paddingTop: 0, marginTop: 0 }}>
-        <summary>Quick self-check (6 exam questions)</summary>
+        <summary>Quick self-check (7 exam questions)</summary>
         <div className="gn-details-body">
           <QuizSection questions={CH2_QUIZ} />
         </div>

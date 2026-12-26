@@ -661,3 +661,336 @@ export function PsdCheckerLab() {
     </div>
   );
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   LAB 4: Distance Metrics & Unit-Normalised L2² = 2 · Cosine Lab
+   ══════════════════════════════════════════════════════════════════ */
+const DIST_PRESETS: { label: string; x: [number, number]; y: [number, number]; note: string }[] = [
+  {
+    label: 'General',
+    x: [1, 2.5],
+    y: [3, 1],
+    note: 'Different angles and lengths: all metrics disagree on magnitude, and only unit-normalising links L2² with cosine.',
+  },
+  {
+    label: 'Same direction (×3)',
+    x: [1, 1],
+    y: [3, 3],
+    note: 'Cosine distance is 0.00 because θ = 0° (ignores length!), while L2 and L1 see a large gap.',
+  },
+  {
+    label: '1 Outlier coord',
+    x: [0.5, 0.5],
+    y: [0.7, 3.8],
+    note: 'One large coordinate difference makes L2² explode quadratically (10.93) while L1 (3.50) and L∞ (3.30) stay linear.',
+  },
+  {
+    label: 'Opposite vectors',
+    x: [2, 1],
+    y: [-2, -1],
+    note: 'Pointing 180° apart gives maximum Cosine distance = 2.00 (cos θ = −1).',
+  },
+];
+
+export function DistanceMetricsLab() {
+  const [rawX, setRawX] = useState<[number, number]>([1, 2.5]);
+  const [rawY, setRawY] = useState<[number, number]>([3, 1]);
+  const [normalise, setNormalise] = useState(false);
+
+  const normX = Math.hypot(rawX[0], rawX[1]);
+  const normY = Math.hypot(rawY[0], rawY[1]);
+
+  const vx: [number, number] =
+    normalise && normX > 1e-6 ? [rawX[0] / normX, rawX[1] / normX] : rawX;
+  const vy: [number, number] =
+    normalise && normY > 1e-6 ? [rawY[0] / normY, rawY[1] / normY] : rawY;
+
+  const dx = vx[0] - vy[0];
+  const dy = vx[1] - vy[1];
+
+  const l2Sq = dx * dx + dy * dy;
+  const l2 = Math.sqrt(l2Sq);
+  const l1 = Math.abs(dx) + Math.abs(dy);
+  const lInf = Math.max(Math.abs(dx), Math.abs(dy));
+
+  const zeroVec = normX < 1e-6 || normY < 1e-6;
+  const cosSim = zeroVec ? NaN : Math.max(-1, Math.min(1, (rawX[0] * rawY[0] + rawX[1] * rawY[1]) / (normX * normY)));
+  const cosDist = zeroVec ? NaN : 1 - cosSim;
+  const angleDeg = zeroVec ? NaN : (Math.acos(cosSim) * 180) / Math.PI;
+
+  // Unit-normalised L2² for always-visible identity check
+  const ux: [number, number] = normX > 1e-6 ? [rawX[0] / normX, rawX[1] / normX] : [0, 0];
+  const uy: [number, number] = normY > 1e-6 ? [rawY[0] / normY, rawY[1] / normY] : [0, 0];
+  const unitL2Sq = (ux[0] - uy[0]) ** 2 + (ux[1] - uy[1]) ** 2;
+
+  const S = 260;
+  const R = normalise ? 1.5 : 4.2;
+  const sx = (x: number) => S / 2 + (x / R) * (S / 2 - 18);
+  const sy = (y: number) => S / 2 - (y / R) * (S / 2 - 18);
+  const unitRadiusPx = (1 / R) * (S / 2 - 18);
+
+  // Angle arc between vx and vy
+  const a1 = Math.atan2(vx[1], vx[0]);
+  const a2 = Math.atan2(vy[1], vy[0]);
+  let dAngle = a2 - a1;
+  while (dAngle > Math.PI) dAngle -= 2 * Math.PI;
+  while (dAngle < -Math.PI) dAngle += 2 * Math.PI;
+  const arcR = 26;
+  const arcStart = { x: S / 2 + arcR * Math.cos(a1), y: S / 2 - arcR * Math.sin(a1) };
+  const arcEnd = { x: S / 2 + arcR * Math.cos(a1 + dAngle), y: S / 2 - arcR * Math.sin(a1 + dAngle) };
+  const sweep = dAngle >= 0 ? 0 : 1;
+
+  const activePreset = DIST_PRESETS.find(
+    (p) => p.x[0] === rawX[0] && p.x[1] === rawX[1] && p.y[0] === rawY[0] && p.y[1] === rawY[1]
+  );
+
+  return (
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          Interactive · Compare all distances &amp; test <MathFormula tex="\|\hat{\mathbf{x}}-\hat{\mathbf{y}}\|_2^2 = 2\,d_{\cos}" />
+        </span>
+        <div className="gn-btn-row">
+          {DIST_PRESETS.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              className="gn-link-btn"
+              onClick={() => {
+                setRawX(p.x);
+                setRawY(p.y);
+              }}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="gn-plots-grid" style={{ alignItems: 'center', gap: '1.35rem' }}>
+        <div className="gn-plot-frame">
+          <svg viewBox={`0 0 ${S} ${S}`} style={{ cursor: 'default' }} role="img" aria-label="2D distance metrics comparison">
+            {/* Axes */}
+            <line x1={12} y1={S / 2} x2={S - 12} y2={S / 2} stroke="var(--border-strong)" strokeWidth={1} />
+            <line x1={S / 2} y1={12} x2={S / 2} y2={S - 12} stroke="var(--border-strong)" strokeWidth={1} />
+            <text x={S - 12} y={S / 2 - 5} textAnchor="end" fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)">
+              x₁
+            </text>
+            <text x={S / 2 + 5} y={20} fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)">
+              x₂
+            </text>
+
+            {/* Unit circle */}
+            <circle
+              cx={S / 2}
+              cy={S / 2}
+              r={unitRadiusPx}
+              fill="none"
+              stroke={normalise ? 'var(--gn-green)' : 'var(--border-strong)'}
+              strokeDasharray="4 3"
+              strokeWidth={normalise ? 1.6 : 1}
+              opacity={normalise ? 0.9 : 0.65}
+            />
+            <text
+              x={S / 2 + unitRadiusPx * 0.72}
+              y={S / 2 + unitRadiusPx * 0.78}
+              fill={normalise ? 'var(--gn-green)' : 'var(--text-muted)'}
+              fontSize="8.5"
+              fontFamily="var(--font-mono)"
+            >
+              ‖v‖₂=1
+            </text>
+
+            {/* Angle arc */}
+            {!zeroVec && Math.abs(dAngle) > 0.03 && (
+              <path
+                d={`M ${arcStart.x.toFixed(1)} ${arcStart.y.toFixed(1)} A ${arcR} ${arcR} 0 ${Math.abs(dAngle) > Math.PI ? 1 : 0} ${sweep} ${arcEnd.x.toFixed(1)} ${arcEnd.y.toFixed(1)}`}
+                fill="none"
+                stroke="#d97706"
+                strokeWidth={1.8}
+              />
+            )}
+
+            {/* Manhattan (L1) path */}
+            <polyline
+              points={`${sx(vx[0])},${sy(vx[1])} ${sx(vy[0])},${sy(vx[1])} ${sx(vy[0])},${sy(vy[1])}`}
+              fill="none"
+              stroke="var(--gn-red)"
+              strokeDasharray="3 3"
+              strokeWidth={1.8}
+              opacity={0.85}
+            />
+
+            {/* Euclidean (L2) straight segment */}
+            <line
+              x1={sx(vx[0])}
+              y1={sy(vx[1])}
+              x2={sx(vy[0])}
+              y2={sy(vy[1])}
+              stroke="var(--gn-blue)"
+              strokeDasharray="5 3"
+              strokeWidth={2}
+            />
+
+            {/* Vector x */}
+            <line x1={S / 2} y1={S / 2} x2={sx(vx[0])} y2={sy(vx[1])} stroke="var(--gn-blue)" strokeWidth={2.4} />
+            <circle cx={sx(vx[0])} cy={sy(vx[1])} r={4.5} fill="var(--gn-blue)" />
+            <text
+              x={sx(vx[0]) + (vx[0] >= 0 ? 7 : -14)}
+              y={sy(vx[1]) - 6}
+              fill="var(--gn-blue)"
+              fontSize="11"
+              fontWeight={700}
+              fontFamily="var(--font-mono)"
+            >
+              {normalise ? 'x̂' : 'x'}
+            </text>
+
+            {/* Vector y */}
+            <line x1={S / 2} y1={S / 2} x2={sx(vy[0])} y2={sy(vy[1])} stroke="var(--gn-green)" strokeWidth={2.4} />
+            <circle cx={sx(vy[0])} cy={sy(vy[1])} r={4.5} fill="var(--gn-green)" />
+            <text
+              x={sx(vy[0]) + (vy[0] >= 0 ? 7 : -14)}
+              y={sy(vy[1]) + 13}
+              fill="var(--gn-green)"
+              fontSize="11"
+              fontWeight={700}
+              fontFamily="var(--font-mono)"
+            >
+              {normalise ? 'ŷ' : 'y'}
+            </text>
+
+            {/* Compact legend */}
+            <g transform="translate(8, 12)">
+              <line x1={0} y1={0} x2={14} y2={0} stroke="var(--gn-blue)" strokeDasharray="4 2" strokeWidth={2} />
+              <text x={18} y={3} fill="var(--text-secondary)" fontSize="8.5" fontFamily="var(--font-mono)">
+                ℓ₂ chord
+              </text>
+              <line x1={0} y1={12} x2={14} y2={12} stroke="var(--gn-red)" strokeDasharray="2 2" strokeWidth={1.8} />
+              <text x={18} y={15} fill="var(--text-secondary)" fontSize="8.5" fontFamily="var(--font-mono)">
+                ℓ₁ grid
+              </text>
+              <line x1={0} y1={24} x2={14} y2={24} stroke="#d97706" strokeWidth={2} />
+              <text x={18} y={27} fill="var(--text-secondary)" fontSize="8.5" fontFamily="var(--font-mono)">
+                θ ({zeroVec ? 'undef' : `${angleDeg.toFixed(0)}°`})
+              </text>
+            </g>
+          </svg>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+          {/* Coordinate inputs */}
+          <div className="gn-inline-inputs" style={{ flexWrap: 'wrap', gap: '0.45rem' }}>
+            <span className="gn-blue"><strong>x</strong> = (</span>
+            <input
+              type="number"
+              className="gn-num"
+              style={{ width: 52 }}
+              step={0.5}
+              min={-3.8}
+              max={3.8}
+              value={rawX[0]}
+              onChange={(e) => setRawX([Number(e.target.value) || 0, rawX[1]])}
+            />
+            <span>,</span>
+            <input
+              type="number"
+              className="gn-num"
+              style={{ width: 52 }}
+              step={0.5}
+              min={-3.8}
+              max={3.8}
+              value={rawX[1]}
+              onChange={(e) => setRawX([rawX[0], Number(e.target.value) || 0])}
+            />
+            <span className="gn-blue">)</span>
+
+            <span className="gn-green" style={{ marginLeft: '0.35rem' }}><strong>y</strong> = (</span>
+            <input
+              type="number"
+              className="gn-num"
+              style={{ width: 52 }}
+              step={0.5}
+              min={-3.8}
+              max={3.8}
+              value={rawY[0]}
+              onChange={(e) => setRawY([Number(e.target.value) || 0, rawY[1]])}
+            />
+            <span>,</span>
+            <input
+              type="number"
+              className="gn-num"
+              style={{ width: 52 }}
+              step={0.5}
+              min={-3.8}
+              max={3.8}
+              value={rawY[1]}
+              onChange={(e) => setRawY([rawY[0], Number(e.target.value) || 0])}
+            />
+            <span className="gn-green">)</span>
+          </div>
+
+          {/* Unit-normalisation toggle */}
+          <label
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              fontSize: '0.88rem',
+              cursor: 'pointer',
+              padding: '0.35rem 0.6rem',
+              borderRadius: 8,
+              background: normalise ? 'rgba(22, 163, 74, 0.1)' : 'var(--bg-subtle)',
+              border: `1px solid ${normalise ? 'var(--gn-green)' : 'var(--gn-rule)'}`,
+              width: 'fit-content',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={normalise}
+              onChange={(e) => setNormalise(e.target.checked)}
+            />
+            <span>
+              <strong>Normalise to unit length</strong> (project <MathFormula tex="\mathbf{x},\mathbf{y}" /> onto{' '}
+              <MathFormula tex="\|\cdot\|_2 = 1" />)
+            </span>
+          </label>
+
+          {/* Live numbers for all 5 metrics */}
+          <div className="gn-readout" style={{ lineHeight: 1.65 }}>
+            <div>
+              <span className="gn-blue"><strong>Euclidean (ℓ₂)</strong></span> = {l2.toFixed(3)} &nbsp;·&nbsp;{' '}
+              <span className="gn-blue"><strong>Squared ℓ₂²</strong></span> = <strong>{l2Sq.toFixed(3)}</strong>
+            </div>
+            <div>
+              <span style={{ color: '#d97706', fontWeight: 700 }}>Cosine dist (1 − cos θ)</span> ={' '}
+              <strong>{zeroVec ? 'undefined (0 vector!)' : cosDist.toFixed(3)}</strong>
+              {!zeroVec && <span> &nbsp;(cos θ = {cosSim.toFixed(3)}, θ = {angleDeg.toFixed(1)}°)</span>}
+            </div>
+            <div>
+              <span className="gn-red"><strong>Manhattan (ℓ₁)</strong></span> = {l1.toFixed(3)} &nbsp;·&nbsp;{' '}
+              <strong>Chebyshev (ℓ∞)</strong> = {lInf.toFixed(3)}
+            </div>
+            <div style={{ marginTop: '0.3rem', paddingTop: '0.3rem', borderTop: '1px solid var(--gn-rule)' }}>
+              {zeroVec ? (
+                <span className="gn-red">Zero vector has no angle → cosine distance is undefined!</span>
+              ) : (
+                <>
+                  <span className="gn-green"><strong>Unit-length check:</strong></span>{' '}
+                  ‖x̂ − ŷ‖₂² = <strong>{unitL2Sq.toFixed(3)}</strong> &nbsp;=&nbsp; 2 · d_cos ={' '}
+                  <strong>{(2 * cosDist).toFixed(3)}</strong>
+                </>
+              )}
+            </div>
+          </div>
+
+          {activePreset && (
+            <p className="gn-note" style={{ margin: 0, fontSize: '0.84rem' }}>
+              <strong>Takeaway:</strong> {activePreset.note}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

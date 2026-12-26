@@ -15,6 +15,531 @@ function laplacePdf(x: number, mu: number, b: number): number {
 }
 
 /* ══════════════════════════════════════════════════════════════════
+   LAB 0: Big Picture — Problem (multiple y per x) → 3 Paths → Result (one ŷ per x)
+   Ties together Lecture 9 Slides 1, 2, 12, 13, 16–22 on Commute Time!
+   ══════════════════════════════════════════════════════════════════ */
+
+const COMMUTE_BASE: { x: number; y: number }[] = [
+  { x: 1, y: 11 }, { x: 1, y: 13 }, { x: 1, y: 14 }, { x: 1, y: 16 },
+  { x: 2, y: 16 }, { x: 2, y: 18 }, { x: 2, y: 20 }, { x: 2, y: 22 },
+  { x: 3, y: 22 }, { x: 3, y: 24 }, { x: 3, y: 26 }, { x: 3, y: 28 },
+  { x: 4, y: 28 }, { x: 4, y: 30 }, { x: 4, y: 32 }, { x: 4, y: 35 },
+  { x: 5, y: 34 }, { x: 5, y: 37 }, { x: 5, y: 38 }, { x: 5, y: 41 },
+];
+const COMMUTE_OUTLIER = { x: 3, y: 50 };
+
+type JourneyStage = 'problem' | 'paths' | 'result';
+type SolvePath = 'ols' | 'gauss' | 'laplace';
+
+export function MleBigPictureJourney() {
+  const [stage, setStage] = useState<JourneyStage>('problem');
+  const [path, setPath] = useState<SolvePath>('gauss');
+  const [withOutlier, setWithOutlier] = useState<boolean>(false);
+  const [queryX, setQueryX] = useState<number>(3.0);
+
+  const pts = useMemo(
+    () => (withOutlier ? [...COMMUTE_BASE, COMMUTE_OUTLIER] : COMMUTE_BASE),
+    [withOutlier]
+  );
+
+  const ols = useMemo(() => fitOls1D(pts), [pts]);
+  const lap = useMemo(() => fitL1Line1D(pts), [pts]);
+
+  const activeFit = path === 'laplace' ? lap : ols;
+  const predAt = (x: number) => activeFit.w0 + activeFit.w1 * x;
+
+  const W = 560;
+  const H = 275;
+  const padL = 46;
+  const padR = 20;
+  const padT = 18;
+  const padB = 34;
+  const xMin = 0.3;
+  const xMax = 5.8;
+  const yMin = 5;
+  const yMax = withOutlier ? 56 : 48;
+
+  const sx = (x: number) => padL + ((x - xMin) / (xMax - xMin)) * (W - padL - padR);
+  const sy = (y: number) => padT + ((yMax - y) / (yMax - yMin)) * (H - padT - padB);
+
+  // Build sideways vertical density curves centred at (x, predAt(x)) for Path B (Gaussian) & Path C (Laplace)
+  const sidewaysCurves = useMemo(() => {
+    const xs = [1, 2, 3, 4, 5];
+    const spread = path === 'laplace' ? Math.max(1.8, lap.b) : Math.max(1.8, ols.sigma);
+    const peakWidthPx = 46;
+    const peakDensity =
+      path === 'laplace' ? laplacePdf(0, 0, spread) : normalPdf(0, 0, spread);
+
+    return xs.map((x0) => {
+      const meanY = predAt(x0);
+      const segs: string[] = [];
+      const span = Math.min(18, 3.2 * spread);
+      for (let i = 0; i <= 50; i++) {
+        const y = meanY - span + (2 * span * i) / 50;
+        const dens =
+          path === 'laplace' ? laplacePdf(y, meanY, spread) : normalPdf(y, meanY, spread);
+        // Curve bulges to the left of x0 just like Slide 13 & Slide 18!
+        const px = sx(x0) - (dens / peakDensity) * peakWidthPx;
+        segs.push(`${i === 0 ? 'M' : 'L'} ${px.toFixed(1)} ${sy(y).toFixed(1)}`);
+      }
+      return { x0, d: segs.join(' '), spread, peakDensity, peakWidthPx };
+    });
+  }, [path, ols, lap, yMax]);
+
+  const qOls = ols.w0 + ols.w1 * queryX;
+  const qLap = lap.w0 + lap.w1 * queryX;
+  const qActive = predAt(queryX);
+  const ciHalf = 1.96 * ols.sigma;
+
+  const stackedAt3 = pts.filter((p) => p.x === 3).map((p) => p.y);
+
+  return (
+    <div className="gn-lab">
+      {/* Stage navigation: 1. Problem -> 2. Paths -> 3. Result */}
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          Big picture: Problem → 3 Paths to Solve It → Single Prediction (Slides 1, 2, 12–22)
+        </span>
+        <div className="gn-btn-row">
+          <button
+            type="button"
+            className={`gn-link-btn ${stage === 'problem' ? 'active' : ''}`}
+            onClick={() => setStage('problem')}
+          >
+            1. The Problem
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${stage === 'paths' ? 'active' : ''}`}
+            onClick={() => setStage('paths')}
+          >
+            2. All 3 Paths
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${stage === 'result' ? 'active' : ''}`}
+            onClick={() => setStage('result')}
+          >
+            3. Result (One ŷ per x)
+          </button>
+        </div>
+      </div>
+
+      {/* Controls bar: path switcher (in stages 2 & 3) + outlier toggle */}
+      <div className="gn-action-row">
+        <div className="gn-btn-row">
+          {stage !== 'problem' && (
+            <>
+              <button
+                type="button"
+                className={`gn-link-btn ${path === 'ols' ? 'active' : ''}`}
+                onClick={() => setPath('ols')}
+              >
+                Path 1: OLS (Optimisation)
+              </button>
+              <button
+                type="button"
+                className={`gn-link-btn ${path === 'gauss' ? 'active' : ''}`}
+                onClick={() => setPath('gauss')}
+              >
+                Path 2: Gaussian MLE
+              </button>
+              <button
+                type="button"
+                className={`gn-link-btn ${path === 'laplace' ? 'active' : ''}`}
+                onClick={() => setPath('laplace')}
+              >
+                Path 3: Laplace MLE
+              </button>
+            </>
+          )}
+        </div>
+        <button
+          type="button"
+          className={`gn-link-btn ${withOutlier ? 'active' : ''}`}
+          onClick={() => setWithOutlier((o) => !o)}
+        >
+          {withOutlier ? 'Remove outlier (3 km, 50 min)' : '+ Add traffic-jam outlier (3 km, 50 min)'}
+        </button>
+      </div>
+
+      {/* Contextual stage banner */}
+      <div className="gn-readout" style={{ fontFamily: 'inherit', fontSize: '0.85rem', lineHeight: 1.55 }}>
+        {stage === 'problem' ? (
+          <>
+            <strong className="gn-red">1. The Problem (Multiple y values for the SAME x!):</strong>{' '}
+            Drive the exact same distance <strong>x = 3 km</strong> on different days and you get{' '}
+            <strong className="gn-blue">[{stackedAt3.join(', ')}] minutes</strong> — NOT one fixed
+            number! No single line can pass through stacked points at the same x, because{' '}
+            <MathFormula tex="y = \mathbf{w}\cdot\mathbf{x} + \epsilon" /> has random scatter{' '}
+            <MathFormula tex="\epsilon" />. Click <strong>2. All 3 Paths</strong> to see how we solve this!
+          </>
+        ) : stage === 'paths' ? (
+          path === 'ols' ? (
+            <>
+              <strong className="gn-blue">Path 1 · Optimisation View (OLS · Slides 1–2):</strong> Ignore
+              probability — just pick the line that minimises the sum of squared vertical{' '}
+              <span className="gn-red">red residual gaps</span>{' '}
+              <MathFormula tex="\frac{1}{2N}\sum(y_i-\hat{y}_i)^2" /> → closed form{' '}
+              <MathFormula tex="\mathbf{w}=(X^\top X)^{-1}X^\top\mathbf{y}" />. Gives a line, but{' '}
+              <em>no uncertainty range</em>.
+            </>
+          ) : path === 'gauss' ? (
+            <>
+              <strong className="gn-green">
+                Path 2 · Probabilistic View · Gaussian MLE (Slides 12–19):
+              </strong>{' '}
+              Assume the vertical stack at each x comes from a{' '}
+              <span className="gn-green">Gaussian bell curve</span>{' '}
+              <MathFormula tex="y \sim \mathcal{N}(\mathbf{w}\cdot\mathbf{x}, \sigma^2)" />. Slide the
+              line to maximise the product of the{' '}
+              <span className="gn-red">horizontal likelihood density bars</span> → gives the{' '}
+              <strong>EXACT SAME line as OLS</strong>, <em>plus</em> learns{' '}
+              <MathFormula tex="\sigma_{\text{ML}}" /> for confidence intervals!
+            </>
+          ) : (
+            <>
+              <strong className="gn-green">
+                Path 3 · Probabilistic View · Laplace MLE (Slides 20–22):
+              </strong>{' '}
+              Assume heavy-tailed <span className="gn-green">Laplace noise</span>{' '}
+              <MathFormula tex="\epsilon \sim \operatorname{Lap}(0, b)" />. Maximising likelihood =
+              minimising <MathFormula tex="\sum|y_i-\hat{y}_i|" /> (L1 loss; solved as a convex LP in Ch.
+              10). Try toggling <strong>+ Add traffic-jam outlier</strong> — Laplace ignores it while
+              OLS/Gaussian get pulled up!
+            </>
+          )
+        ) : (
+          <>
+            <strong className="gn-green">3. The Result (ONE single ŷ per x + uncertainty):</strong>{' '}
+            All those noisy stacked measurements collapse into <strong>one clean function</strong>{' '}
+            <MathFormula tex="\hat{y}_{\text{new}} = \mathbf{w}\cdot\mathbf{x}_{\text{new}}" />. Slide{' '}
+            <strong>Distance x</strong> below to query any input — and notice Gaussian MLE also gives
+            the vertical <strong>95% confidence bar</strong>{' '}
+            <MathFormula tex="\hat{y} \pm 1.96\,\sigma_{\text{ML}}" /> (Slide 18)!
+          </>
+        )}
+      </div>
+
+      {/* Unified SVG Plot */}
+      <div className="gn-plot-frame">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Commute time multiple y per x problem, solving paths, and single prediction result">
+          <defs>
+            <clipPath id="ch9-bp-clip">
+              <rect x={padL} y={padT} width={W - padL - padR} height={H - padT - padB} />
+            </clipPath>
+          </defs>
+
+          {[1, 2, 3, 4, 5].map((gx) => (
+            <g key={gx}>
+              <line x1={sx(gx)} y1={padT} x2={sx(gx)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+              <text x={sx(gx)} y={H - 12} fontSize="10.5" fill="var(--text-muted)" textAnchor="middle">
+                {gx} km
+              </text>
+            </g>
+          ))}
+          {[10, 20, 30, 40, 50].map((gy) =>
+            gy <= yMax ? (
+              <g key={gy}>
+                <line x1={padL} y1={sy(gy)} x2={W - padR} y2={sy(gy)} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+                <text x={padL - 8} y={sy(gy) + 3.5} fontSize="10" fill="var(--text-muted)" textAnchor="end">
+                  {gy}m
+                </text>
+              </g>
+            ) : null
+          )}
+          <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="var(--text-muted)" />
+          <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="var(--text-muted)" />
+
+          <g clipPath="url(#ch9-bp-clip)">
+            {/* STAGE 1: Highlight the vertical stack at x = 3 km */}
+            {stage === 'problem' && (
+              <g>
+                <rect
+                  x={sx(3) - 18}
+                  y={sy(Math.max(...stackedAt3) + 2.5)}
+                  width="36"
+                  height={sy(Math.min(...stackedAt3) - 2.5) - sy(Math.max(...stackedAt3) + 2.5)}
+                  rx="8"
+                  fill="var(--gn-red)"
+                  fillOpacity="0.1"
+                  stroke="var(--gn-red)"
+                  strokeWidth="1.6"
+                  strokeDasharray="4 3"
+                />
+                <text
+                  x={sx(3) + 24}
+                  y={sy(25)}
+                  fontSize="11"
+                  fontWeight="700"
+                  fill="var(--gn-red)"
+                >
+                  Same x = 3 km → {stackedAt3.length} different y’s!
+                </text>
+              </g>
+            )}
+
+            {/* STAGE 2: Show the chosen path's mechanism */}
+            {stage === 'paths' && (
+              <>
+                {/* Path 1: Vertical squared residuals */}
+                {path === 'ols' &&
+                  pts.map((p, i) => (
+                    <line
+                      key={`res-${i}`}
+                      x1={sx(p.x)}
+                      y1={sy(p.y)}
+                      x2={sx(p.x)}
+                      y2={sy(predAt(p.x))}
+                      stroke="var(--gn-red)"
+                      strokeWidth="1.8"
+                      strokeOpacity="0.7"
+                    />
+                  ))}
+
+                {/* Path 2 & 3: Sideways bell/Laplace curves + horizontal likelihood density bars */}
+                {(path === 'gauss' || path === 'laplace') && (
+                  <>
+                    {sidewaysCurves.map((c) => (
+                      <path
+                        key={c.x0}
+                        d={c.d}
+                        fill="var(--gn-green)"
+                        fillOpacity="0.09"
+                        stroke="var(--gn-green)"
+                        strokeWidth="1.6"
+                      />
+                    ))}
+                    {pts.map((p, i) => {
+                      const spread = path === 'laplace' ? Math.max(1.8, lap.b) : Math.max(1.8, ols.sigma);
+                      const peakDens =
+                        path === 'laplace' ? laplacePdf(0, 0, spread) : normalPdf(0, 0, spread);
+                      const dens =
+                        path === 'laplace'
+                          ? laplacePdf(p.y, predAt(p.x), spread)
+                          : normalPdf(p.y, predAt(p.x), spread);
+                      const barLen = (dens / peakDens) * 46;
+                      return (
+                        <line
+                          key={`lik-${i}`}
+                          x1={sx(p.x)}
+                          y1={sy(p.y)}
+                          x2={sx(p.x) - barLen}
+                          y2={sy(p.y)}
+                          stroke="var(--gn-red)"
+                          strokeWidth="2.1"
+                          strokeOpacity="0.85"
+                        />
+                      );
+                    })}
+                  </>
+                )}
+
+                {/* Fitted line */}
+                <line
+                  x1={sx(xMin)}
+                  y1={sy(predAt(xMin))}
+                  x2={sx(xMax)}
+                  y2={sy(predAt(xMax))}
+                  stroke={path === 'ols' ? 'var(--gn-blue)' : 'var(--gn-green)'}
+                  strokeWidth="2.7"
+                />
+              </>
+            )}
+
+            {/* STAGE 3: Result — single ŷ per x + confidence interval bar (Slide 18) */}
+            {stage === 'result' && (
+              <>
+                {/* Uncertainty band for Gaussian MLE */}
+                {path === 'gauss' && (
+                  <polygon
+                    points={`${sx(xMin)},${sy(predAt(xMin) + ciHalf)} ${sx(xMax)},${sy(
+                      predAt(xMax) + ciHalf
+                    )} ${sx(xMax)},${sy(predAt(xMax) - ciHalf)} ${sx(xMin)},${sy(predAt(xMin) - ciHalf)}`}
+                    fill="var(--gn-green)"
+                    fillOpacity="0.11"
+                  />
+                )}
+                {/* Fitted line */}
+                <line
+                  x1={sx(xMin)}
+                  y1={sy(predAt(xMin))}
+                  x2={sx(xMax)}
+                  y2={sy(predAt(xMax))}
+                  stroke="var(--gn-green)"
+                  strokeWidth="2.8"
+                />
+                {/* Query vertical guide */}
+                <line
+                  x1={sx(queryX)}
+                  y1={padT}
+                  x2={sx(queryX)}
+                  y2={H - padB}
+                  stroke="var(--gn-green)"
+                  strokeDasharray="3 3"
+                  strokeOpacity="0.6"
+                />
+                {/* Confidence interval error bar at queryX (Gaussian MLE) */}
+                {path === 'gauss' && (
+                  <g>
+                    <line
+                      x1={sx(queryX)}
+                      y1={sy(qActive + ciHalf)}
+                      x2={sx(queryX)}
+                      y2={sy(qActive - ciHalf)}
+                      stroke="var(--gn-blue)"
+                      strokeWidth="2.6"
+                    />
+                    <line x1={sx(queryX) - 6} y1={sy(qActive + ciHalf)} x2={sx(queryX) + 6} y2={sy(qActive + ciHalf)} stroke="var(--gn-blue)" strokeWidth="2.2" />
+                    <line x1={sx(queryX) - 6} y1={sy(qActive - ciHalf)} x2={sx(queryX) + 6} y2={sy(qActive - ciHalf)} stroke="var(--gn-blue)" strokeWidth="2.2" />
+                  </g>
+                )}
+                {/* Single bold green prediction dot */}
+                <circle
+                  cx={sx(queryX)}
+                  cy={sy(qActive)}
+                  r="6.5"
+                  fill="var(--gn-green)"
+                  stroke="var(--surface)"
+                  strokeWidth="2.2"
+                />
+                <text
+                  x={sx(queryX) + 10}
+                  y={sy(qActive) - 8}
+                  fontSize="11"
+                  fontWeight="700"
+                  fill="var(--gn-green)"
+                >
+                  ŷ({queryX.toFixed(1)}) = {qActive.toFixed(1)} min
+                </text>
+              </>
+            )}
+
+            {/* Observed stacked data points */}
+            {pts.map((p, i) => {
+              const isOut = withOutlier && i === pts.length - 1;
+              return (
+                <circle
+                  key={`pt-${i}`}
+                  cx={sx(p.x)}
+                  cy={sy(p.y)}
+                  r={isOut ? 5.2 : 3.8}
+                  fill={isOut ? 'var(--gn-red)' : 'var(--gn-blue)'}
+                  fillOpacity={stage === 'result' ? 0.35 : 0.9}
+                />
+              );
+            })}
+          </g>
+        </svg>
+      </div>
+
+      {/* Stage 3 query slider */}
+      {stage === 'result' && (
+        <div className="gn-controls-quiet">
+          <label className="gn-slider-row">
+            <span>Query x</span>
+            <input
+              type="range"
+              min={1.0}
+              max={5.0}
+              step={0.1}
+              value={queryX}
+              onChange={(e) => setQueryX(Number(e.target.value))}
+            />
+            <span className="gn-slider-val">{queryX.toFixed(1)} km</span>
+          </label>
+        </div>
+      )}
+
+      {/* Always-visible compact comparison of ALL 3 PATHS -> Result */}
+      <div style={{ overflowX: 'auto' }}>
+        <table
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            fontSize: '0.8rem',
+          }}
+        >
+          <thead>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)', color: 'var(--text-muted)' }}>
+              <th style={{ textAlign: 'left', padding: '0.32rem 0.45rem' }}>Path</th>
+              <th style={{ textAlign: 'left', padding: '0.32rem 0.45rem' }}>How it handles stacked y’s</th>
+              <th style={{ textAlign: 'left', padding: '0.32rem 0.45rem' }}>
+                Result at x = {queryX.toFixed(1)} km
+              </th>
+              <th style={{ textAlign: 'left', padding: '0.32rem 0.45rem' }}>Confidence Interval?</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              onClick={() => {
+                setPath('ols');
+                if (stage === 'problem') setStage('paths');
+              }}
+              style={{
+                borderBottom: '1px solid var(--gn-rule)',
+                cursor: 'pointer',
+                background: stage !== 'problem' && path === 'ols' ? 'var(--gn-blue-soft)' : undefined,
+              }}
+            >
+              <td style={{ padding: '0.32rem 0.45rem', fontWeight: 700 }} className="gn-blue">
+                1. OLS (Optimisation)
+              </td>
+              <td style={{ padding: '0.32rem 0.45rem' }}>Minimise squared gaps Σ(y − ŷ)²</td>
+              <td style={{ padding: '0.32rem 0.45rem', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                ŷ = {qOls.toFixed(1)} min
+              </td>
+              <td style={{ padding: '0.32rem 0.45rem', color: 'var(--text-muted)' }}>No (point only)</td>
+            </tr>
+            <tr
+              onClick={() => {
+                setPath('gauss');
+                if (stage === 'problem') setStage('paths');
+              }}
+              style={{
+                borderBottom: '1px solid var(--gn-rule)',
+                cursor: 'pointer',
+                background: stage !== 'problem' && path === 'gauss' ? 'var(--gn-green-soft)' : undefined,
+              }}
+            >
+              <td style={{ padding: '0.32rem 0.45rem', fontWeight: 700 }} className="gn-green">
+                2. Gaussian MLE
+              </td>
+              <td style={{ padding: '0.32rem 0.45rem' }}>Bell curve ε ~ N(0, σ²) → same line as OLS!</td>
+              <td style={{ padding: '0.32rem 0.45rem', fontFamily: 'var(--font-mono)', fontWeight: 700 }} className="gn-green">
+                ŷ = {qOls.toFixed(1)} ± {ciHalf.toFixed(1)} min
+              </td>
+              <td style={{ padding: '0.32rem 0.45rem', fontWeight: 700 }} className="gn-green">
+                Yes (via σ_ML = {ols.sigma.toFixed(1)})
+              </td>
+            </tr>
+            <tr
+              onClick={() => {
+                setPath('laplace');
+                if (stage === 'problem') setStage('paths');
+              }}
+              style={{
+                cursor: 'pointer',
+                background: stage !== 'problem' && path === 'laplace' ? 'var(--gn-green-soft)' : undefined,
+              }}
+            >
+              <td style={{ padding: '0.32rem 0.45rem', fontWeight: 700 }} className="gn-green">
+                3. Laplace MLE
+              </td>
+              <td style={{ padding: '0.32rem 0.45rem' }}>Heavy-tail ε ~ Lap(0, b) → L1 loss (robust!)</td>
+              <td style={{ padding: '0.32rem 0.45rem', fontFamily: 'var(--font-mono)', fontWeight: 700 }} className="gn-green">
+                ŷ = {qLap.toFixed(1)} min
+              </td>
+              <td style={{ padding: '0.32rem 0.45rem' }}>Yes (via b_ML = {lap.b.toFixed(1)})</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════
    LAB 1: Gaussian Maximum Likelihood (Slides 7 & 10)
    Slide 7's exact 3 samples: x₁ = 0.3, x₂ = 1.4, x₃ = 1.7.
    Compare N(0, 1), N(2, 1), and the exact continuous MLE (μ*, σ*)!

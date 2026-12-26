@@ -3,6 +3,7 @@ import { MathFormula } from '../components/Math';
 import {
   DiscreteMleLab,
   GaussianVsLaplaceMleLab,
+  MleBigPictureJourney,
   MleGaussianSliderLab,
 } from '../components/ch9/MaximumLikelihoodLabs';
 
@@ -114,6 +115,13 @@ export function Chapter09() {
           </span>
         </div>
       </header>
+
+      {/* ═══════════════════════════════════════════════════════════
+          0. THE BIG PICTURE: PROBLEM -> ALL 3 PATHS -> SINGLE RESULT
+          ═══════════════════════════════════════════════════════════ */}
+      <MleBigPictureJourney />
+
+      <hr className="gn-divider" />
 
       {/* ═══════════════════════════════════════════════════════════
           1. PROBABILISTIC VIEW & GAUSSIAN RECAP
