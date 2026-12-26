@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MathFormula } from '../Math';
 
 /* ══════════════════════════════════════════════════════════════════
-   Shared probability & fitting helpers
+   Shared mathematical helpers
    ══════════════════════════════════════════════════════════════════ */
 
 function normalPdf(x: number, mu: number, sigma: number): number {
@@ -14,912 +14,11 @@ function laplacePdf(x: number, mu: number, b: number): number {
   return Math.exp(-Math.abs(x - mu) / b) / (2 * b);
 }
 
-/* ══════════════════════════════════════════════════════════════════
-   LAB 0: Big Picture — Problem (multiple y per x) → 3 Paths → Result (one ŷ per x)
-   Ties together Lecture 9 Slides 1, 2, 12, 13, 16–22 on Commute Time!
-   ══════════════════════════════════════════════════════════════════ */
-
-const COMMUTE_BASE: { x: number; y: number }[] = [
-  { x: 1, y: 11 }, { x: 1, y: 13 }, { x: 1, y: 14 }, { x: 1, y: 16 },
-  { x: 2, y: 16 }, { x: 2, y: 18 }, { x: 2, y: 20 }, { x: 2, y: 22 },
-  { x: 3, y: 22 }, { x: 3, y: 24 }, { x: 3, y: 26 }, { x: 3, y: 28 },
-  { x: 4, y: 28 }, { x: 4, y: 30 }, { x: 4, y: 32 }, { x: 4, y: 35 },
-  { x: 5, y: 34 }, { x: 5, y: 37 }, { x: 5, y: 38 }, { x: 5, y: 41 },
-];
-const COMMUTE_OUTLIER = { x: 3, y: 50 };
-
-type JourneyStage = 'problem' | 'paths' | 'result';
-type SolvePath = 'ols' | 'gauss' | 'laplace';
-
-export function MleBigPictureJourney() {
-  const [stage, setStage] = useState<JourneyStage>('problem');
-  const [path, setPath] = useState<SolvePath>('gauss');
-  const [withOutlier, setWithOutlier] = useState<boolean>(false);
-  const [queryX, setQueryX] = useState<number>(3.0);
-
-  const pts = useMemo(
-    () => (withOutlier ? [...COMMUTE_BASE, COMMUTE_OUTLIER] : COMMUTE_BASE),
-    [withOutlier]
-  );
-
-  const ols = useMemo(() => fitOls1D(pts), [pts]);
-  const lap = useMemo(() => fitL1Line1D(pts), [pts]);
-
-  const activeFit = path === 'laplace' ? lap : ols;
-  const predAt = (x: number) => activeFit.w0 + activeFit.w1 * x;
-
-  const W = 560;
-  const H = 275;
-  const padL = 46;
-  const padR = 20;
-  const padT = 18;
-  const padB = 34;
-  const xMin = 0.3;
-  const xMax = 5.8;
-  const yMin = 5;
-  const yMax = withOutlier ? 56 : 48;
-
-  const sx = (x: number) => padL + ((x - xMin) / (xMax - xMin)) * (W - padL - padR);
-  const sy = (y: number) => padT + ((yMax - y) / (yMax - yMin)) * (H - padT - padB);
-
-  // Build sideways vertical density curves centred at (x, predAt(x)) for Path B (Gaussian) & Path C (Laplace)
-  const sidewaysCurves = useMemo(() => {
-    const xs = [1, 2, 3, 4, 5];
-    const spread = path === 'laplace' ? Math.max(1.8, lap.b) : Math.max(1.8, ols.sigma);
-    const peakWidthPx = 46;
-    const peakDensity =
-      path === 'laplace' ? laplacePdf(0, 0, spread) : normalPdf(0, 0, spread);
-
-    return xs.map((x0) => {
-      const meanY = predAt(x0);
-      const segs: string[] = [];
-      const span = Math.min(18, 3.2 * spread);
-      for (let i = 0; i <= 50; i++) {
-        const y = meanY - span + (2 * span * i) / 50;
-        const dens =
-          path === 'laplace' ? laplacePdf(y, meanY, spread) : normalPdf(y, meanY, spread);
-        // Curve bulges to the left of x0 just like Slide 13 & Slide 18!
-        const px = sx(x0) - (dens / peakDensity) * peakWidthPx;
-        segs.push(`${i === 0 ? 'M' : 'L'} ${px.toFixed(1)} ${sy(y).toFixed(1)}`);
-      }
-      return { x0, d: segs.join(' '), spread, peakDensity, peakWidthPx };
-    });
-  }, [path, ols, lap, yMax]);
-
-  const qOls = ols.w0 + ols.w1 * queryX;
-  const qLap = lap.w0 + lap.w1 * queryX;
-  const qActive = predAt(queryX);
-  const ciHalf = 1.96 * ols.sigma;
-
-  const stackedAt3 = pts.filter((p) => p.x === 3).map((p) => p.y);
-
-  return (
-    <div className="gn-lab">
-      {/* Stage navigation: 1. Problem -> 2. Paths -> 3. Result */}
-      <div className="gn-lab-head">
-        <span className="gn-lab-title">
-          Big picture: Problem → 3 Paths to Solve It → Single Prediction (Slides 1, 2, 12–22)
-        </span>
-        <div className="gn-btn-row">
-          <button
-            type="button"
-            className={`gn-link-btn ${stage === 'problem' ? 'active' : ''}`}
-            onClick={() => setStage('problem')}
-          >
-            1. The Problem
-          </button>
-          <button
-            type="button"
-            className={`gn-link-btn ${stage === 'paths' ? 'active' : ''}`}
-            onClick={() => setStage('paths')}
-          >
-            2. All 3 Paths
-          </button>
-          <button
-            type="button"
-            className={`gn-link-btn ${stage === 'result' ? 'active' : ''}`}
-            onClick={() => setStage('result')}
-          >
-            3. Result (One ŷ per x)
-          </button>
-        </div>
-      </div>
-
-      {/* Controls bar: path switcher (in stages 2 & 3) + outlier toggle */}
-      <div className="gn-action-row">
-        <div className="gn-btn-row">
-          {stage !== 'problem' && (
-            <>
-              <button
-                type="button"
-                className={`gn-link-btn ${path === 'ols' ? 'active' : ''}`}
-                onClick={() => setPath('ols')}
-              >
-                Path 1: OLS (Optimisation)
-              </button>
-              <button
-                type="button"
-                className={`gn-link-btn ${path === 'gauss' ? 'active' : ''}`}
-                onClick={() => setPath('gauss')}
-              >
-                Path 2: Gaussian MLE
-              </button>
-              <button
-                type="button"
-                className={`gn-link-btn ${path === 'laplace' ? 'active' : ''}`}
-                onClick={() => setPath('laplace')}
-              >
-                Path 3: Laplace MLE
-              </button>
-            </>
-          )}
-        </div>
-        <button
-          type="button"
-          className={`gn-link-btn ${withOutlier ? 'active' : ''}`}
-          onClick={() => setWithOutlier((o) => !o)}
-        >
-          {withOutlier ? 'Remove outlier (3 km, 50 min)' : '+ Add traffic-jam outlier (3 km, 50 min)'}
-        </button>
-      </div>
-
-      {/* Contextual stage banner */}
-      <div className="gn-readout" style={{ fontFamily: 'inherit', fontSize: '0.85rem', lineHeight: 1.55 }}>
-        {stage === 'problem' ? (
-          <>
-            <strong className="gn-red">1. The Problem (Multiple y values for the SAME x!):</strong>{' '}
-            Drive the exact same distance <strong>x = 3 km</strong> on different days and you get{' '}
-            <strong className="gn-blue">[{stackedAt3.join(', ')}] minutes</strong> — NOT one fixed
-            number! No single line can pass through stacked points at the same x, because{' '}
-            <MathFormula tex="y = \mathbf{w}\cdot\mathbf{x} + \epsilon" /> has random scatter{' '}
-            <MathFormula tex="\epsilon" />. Click <strong>2. All 3 Paths</strong> to see how we solve this!
-          </>
-        ) : stage === 'paths' ? (
-          path === 'ols' ? (
-            <>
-              <strong className="gn-blue">Path 1 · Optimisation View (OLS · Slides 1–2):</strong> Ignore
-              probability — just pick the line that minimises the sum of squared vertical{' '}
-              <span className="gn-red">red residual gaps</span>{' '}
-              <MathFormula tex="\frac{1}{2N}\sum(y_i-\hat{y}_i)^2" /> → closed form{' '}
-              <MathFormula tex="\mathbf{w}=(X^\top X)^{-1}X^\top\mathbf{y}" />. Gives a line, but{' '}
-              <em>no uncertainty range</em>.
-            </>
-          ) : path === 'gauss' ? (
-            <>
-              <strong className="gn-green">
-                Path 2 · Probabilistic View · Gaussian MLE (Slides 12–19):
-              </strong>{' '}
-              Assume the vertical stack at each x comes from a{' '}
-              <span className="gn-green">Gaussian bell curve</span>{' '}
-              <MathFormula tex="y \sim \mathcal{N}(\mathbf{w}\cdot\mathbf{x}, \sigma^2)" />. Slide the
-              line to maximise the product of the{' '}
-              <span className="gn-red">horizontal likelihood density bars</span> → gives the{' '}
-              <strong>EXACT SAME line as OLS</strong>, <em>plus</em> learns{' '}
-              <MathFormula tex="\sigma_{\text{ML}}" /> for confidence intervals!
-            </>
-          ) : (
-            <>
-              <strong className="gn-green">
-                Path 3 · Probabilistic View · Laplace MLE (Slides 20–22):
-              </strong>{' '}
-              Assume heavy-tailed <span className="gn-green">Laplace noise</span>{' '}
-              <MathFormula tex="\epsilon \sim \operatorname{Lap}(0, b)" />. Maximising likelihood =
-              minimising <MathFormula tex="\sum|y_i-\hat{y}_i|" /> (L1 loss; solved as a convex LP in Ch.
-              10). Try toggling <strong>+ Add traffic-jam outlier</strong> — Laplace ignores it while
-              OLS/Gaussian get pulled up!
-            </>
-          )
-        ) : (
-          <>
-            <strong className="gn-green">3. The Result (ONE single ŷ per x + uncertainty):</strong>{' '}
-            All those noisy stacked measurements collapse into <strong>one clean function</strong>{' '}
-            <MathFormula tex="\hat{y}_{\text{new}} = \mathbf{w}\cdot\mathbf{x}_{\text{new}}" />. Slide{' '}
-            <strong>Distance x</strong> below to query any input — and notice Gaussian MLE also gives
-            the vertical <strong>95% confidence bar</strong>{' '}
-            <MathFormula tex="\hat{y} \pm 1.96\,\sigma_{\text{ML}}" /> (Slide 18)!
-          </>
-        )}
-      </div>
-
-      {/* Unified SVG Plot */}
-      <div className="gn-plot-frame">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Commute time multiple y per x problem, solving paths, and single prediction result">
-          <defs>
-            <clipPath id="ch9-bp-clip">
-              <rect x={padL} y={padT} width={W - padL - padR} height={H - padT - padB} />
-            </clipPath>
-          </defs>
-
-          {[1, 2, 3, 4, 5].map((gx) => (
-            <g key={gx}>
-              <line x1={sx(gx)} y1={padT} x2={sx(gx)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
-              <text x={sx(gx)} y={H - 12} fontSize="10.5" fill="var(--text-muted)" textAnchor="middle">
-                {gx} km
-              </text>
-            </g>
-          ))}
-          {[10, 20, 30, 40, 50].map((gy) =>
-            gy <= yMax ? (
-              <g key={gy}>
-                <line x1={padL} y1={sy(gy)} x2={W - padR} y2={sy(gy)} stroke="var(--gn-rule)" strokeDasharray="3 4" />
-                <text x={padL - 8} y={sy(gy) + 3.5} fontSize="10" fill="var(--text-muted)" textAnchor="end">
-                  {gy}m
-                </text>
-              </g>
-            ) : null
-          )}
-          <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="var(--text-muted)" />
-          <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="var(--text-muted)" />
-
-          <g clipPath="url(#ch9-bp-clip)">
-            {/* STAGE 1: Highlight the vertical stack at x = 3 km */}
-            {stage === 'problem' && (
-              <g>
-                <rect
-                  x={sx(3) - 18}
-                  y={sy(Math.max(...stackedAt3) + 2.5)}
-                  width="36"
-                  height={sy(Math.min(...stackedAt3) - 2.5) - sy(Math.max(...stackedAt3) + 2.5)}
-                  rx="8"
-                  fill="var(--gn-red)"
-                  fillOpacity="0.1"
-                  stroke="var(--gn-red)"
-                  strokeWidth="1.6"
-                  strokeDasharray="4 3"
-                />
-                <text
-                  x={sx(3) + 24}
-                  y={sy(25)}
-                  fontSize="11"
-                  fontWeight="700"
-                  fill="var(--gn-red)"
-                >
-                  Same x = 3 km → {stackedAt3.length} different y’s!
-                </text>
-              </g>
-            )}
-
-            {/* STAGE 2: Show the chosen path's mechanism */}
-            {stage === 'paths' && (
-              <>
-                {/* Path 1: Vertical squared residuals */}
-                {path === 'ols' &&
-                  pts.map((p, i) => (
-                    <line
-                      key={`res-${i}`}
-                      x1={sx(p.x)}
-                      y1={sy(p.y)}
-                      x2={sx(p.x)}
-                      y2={sy(predAt(p.x))}
-                      stroke="var(--gn-red)"
-                      strokeWidth="1.8"
-                      strokeOpacity="0.7"
-                    />
-                  ))}
-
-                {/* Path 2 & 3: Sideways bell/Laplace curves + horizontal likelihood density bars */}
-                {(path === 'gauss' || path === 'laplace') && (
-                  <>
-                    {sidewaysCurves.map((c) => (
-                      <path
-                        key={c.x0}
-                        d={c.d}
-                        fill="var(--gn-green)"
-                        fillOpacity="0.09"
-                        stroke="var(--gn-green)"
-                        strokeWidth="1.6"
-                      />
-                    ))}
-                    {pts.map((p, i) => {
-                      const spread = path === 'laplace' ? Math.max(1.8, lap.b) : Math.max(1.8, ols.sigma);
-                      const peakDens =
-                        path === 'laplace' ? laplacePdf(0, 0, spread) : normalPdf(0, 0, spread);
-                      const dens =
-                        path === 'laplace'
-                          ? laplacePdf(p.y, predAt(p.x), spread)
-                          : normalPdf(p.y, predAt(p.x), spread);
-                      const barLen = (dens / peakDens) * 46;
-                      return (
-                        <line
-                          key={`lik-${i}`}
-                          x1={sx(p.x)}
-                          y1={sy(p.y)}
-                          x2={sx(p.x) - barLen}
-                          y2={sy(p.y)}
-                          stroke="var(--gn-red)"
-                          strokeWidth="2.1"
-                          strokeOpacity="0.85"
-                        />
-                      );
-                    })}
-                  </>
-                )}
-
-                {/* Fitted line */}
-                <line
-                  x1={sx(xMin)}
-                  y1={sy(predAt(xMin))}
-                  x2={sx(xMax)}
-                  y2={sy(predAt(xMax))}
-                  stroke={path === 'ols' ? 'var(--gn-blue)' : 'var(--gn-green)'}
-                  strokeWidth="2.7"
-                />
-              </>
-            )}
-
-            {/* STAGE 3: Result — single ŷ per x + confidence interval bar (Slide 18) */}
-            {stage === 'result' && (
-              <>
-                {/* Uncertainty band for Gaussian MLE */}
-                {path === 'gauss' && (
-                  <polygon
-                    points={`${sx(xMin)},${sy(predAt(xMin) + ciHalf)} ${sx(xMax)},${sy(
-                      predAt(xMax) + ciHalf
-                    )} ${sx(xMax)},${sy(predAt(xMax) - ciHalf)} ${sx(xMin)},${sy(predAt(xMin) - ciHalf)}`}
-                    fill="var(--gn-green)"
-                    fillOpacity="0.11"
-                  />
-                )}
-                {/* Fitted line */}
-                <line
-                  x1={sx(xMin)}
-                  y1={sy(predAt(xMin))}
-                  x2={sx(xMax)}
-                  y2={sy(predAt(xMax))}
-                  stroke="var(--gn-green)"
-                  strokeWidth="2.8"
-                />
-                {/* Query vertical guide */}
-                <line
-                  x1={sx(queryX)}
-                  y1={padT}
-                  x2={sx(queryX)}
-                  y2={H - padB}
-                  stroke="var(--gn-green)"
-                  strokeDasharray="3 3"
-                  strokeOpacity="0.6"
-                />
-                {/* Confidence interval error bar at queryX (Gaussian MLE) */}
-                {path === 'gauss' && (
-                  <g>
-                    <line
-                      x1={sx(queryX)}
-                      y1={sy(qActive + ciHalf)}
-                      x2={sx(queryX)}
-                      y2={sy(qActive - ciHalf)}
-                      stroke="var(--gn-blue)"
-                      strokeWidth="2.6"
-                    />
-                    <line x1={sx(queryX) - 6} y1={sy(qActive + ciHalf)} x2={sx(queryX) + 6} y2={sy(qActive + ciHalf)} stroke="var(--gn-blue)" strokeWidth="2.2" />
-                    <line x1={sx(queryX) - 6} y1={sy(qActive - ciHalf)} x2={sx(queryX) + 6} y2={sy(qActive - ciHalf)} stroke="var(--gn-blue)" strokeWidth="2.2" />
-                  </g>
-                )}
-                {/* Single bold green prediction dot */}
-                <circle
-                  cx={sx(queryX)}
-                  cy={sy(qActive)}
-                  r="6.5"
-                  fill="var(--gn-green)"
-                  stroke="var(--surface)"
-                  strokeWidth="2.2"
-                />
-                <text
-                  x={sx(queryX) + 10}
-                  y={sy(qActive) - 8}
-                  fontSize="11"
-                  fontWeight="700"
-                  fill="var(--gn-green)"
-                >
-                  ŷ({queryX.toFixed(1)}) = {qActive.toFixed(1)} min
-                </text>
-              </>
-            )}
-
-            {/* Observed stacked data points */}
-            {pts.map((p, i) => {
-              const isOut = withOutlier && i === pts.length - 1;
-              return (
-                <circle
-                  key={`pt-${i}`}
-                  cx={sx(p.x)}
-                  cy={sy(p.y)}
-                  r={isOut ? 5.2 : 3.8}
-                  fill={isOut ? 'var(--gn-red)' : 'var(--gn-blue)'}
-                  fillOpacity={stage === 'result' ? 0.35 : 0.9}
-                />
-              );
-            })}
-          </g>
-        </svg>
-      </div>
-
-      {/* Stage 3 query slider */}
-      {stage === 'result' && (
-        <div className="gn-controls-quiet">
-          <label className="gn-slider-row">
-            <span>Query x</span>
-            <input
-              type="range"
-              min={1.0}
-              max={5.0}
-              step={0.1}
-              value={queryX}
-              onChange={(e) => setQueryX(Number(e.target.value))}
-            />
-            <span className="gn-slider-val">{queryX.toFixed(1)} km</span>
-          </label>
-        </div>
-      )}
-
-      {/* Always-visible compact comparison of ALL 3 PATHS -> Result */}
-      <div style={{ overflowX: 'auto' }}>
-        <table
-          style={{
-            width: '100%',
-            borderCollapse: 'collapse',
-            fontSize: '0.8rem',
-          }}
-        >
-          <thead>
-            <tr style={{ borderBottom: '1px solid var(--gn-rule)', color: 'var(--text-muted)' }}>
-              <th style={{ textAlign: 'left', padding: '0.32rem 0.45rem' }}>Path</th>
-              <th style={{ textAlign: 'left', padding: '0.32rem 0.45rem' }}>How it handles stacked y’s</th>
-              <th style={{ textAlign: 'left', padding: '0.32rem 0.45rem' }}>
-                Result at x = {queryX.toFixed(1)} km
-              </th>
-              <th style={{ textAlign: 'left', padding: '0.32rem 0.45rem' }}>Confidence Interval?</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              onClick={() => {
-                setPath('ols');
-                if (stage === 'problem') setStage('paths');
-              }}
-              style={{
-                borderBottom: '1px solid var(--gn-rule)',
-                cursor: 'pointer',
-                background: stage !== 'problem' && path === 'ols' ? 'var(--gn-blue-soft)' : undefined,
-              }}
-            >
-              <td style={{ padding: '0.32rem 0.45rem', fontWeight: 700 }} className="gn-blue">
-                1. OLS (Optimisation)
-              </td>
-              <td style={{ padding: '0.32rem 0.45rem' }}>Minimise squared gaps Σ(y − ŷ)²</td>
-              <td style={{ padding: '0.32rem 0.45rem', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
-                ŷ = {qOls.toFixed(1)} min
-              </td>
-              <td style={{ padding: '0.32rem 0.45rem', color: 'var(--text-muted)' }}>No (point only)</td>
-            </tr>
-            <tr
-              onClick={() => {
-                setPath('gauss');
-                if (stage === 'problem') setStage('paths');
-              }}
-              style={{
-                borderBottom: '1px solid var(--gn-rule)',
-                cursor: 'pointer',
-                background: stage !== 'problem' && path === 'gauss' ? 'var(--gn-green-soft)' : undefined,
-              }}
-            >
-              <td style={{ padding: '0.32rem 0.45rem', fontWeight: 700 }} className="gn-green">
-                2. Gaussian MLE
-              </td>
-              <td style={{ padding: '0.32rem 0.45rem' }}>Bell curve ε ~ N(0, σ²) → same line as OLS!</td>
-              <td style={{ padding: '0.32rem 0.45rem', fontFamily: 'var(--font-mono)', fontWeight: 700 }} className="gn-green">
-                ŷ = {qOls.toFixed(1)} ± {ciHalf.toFixed(1)} min
-              </td>
-              <td style={{ padding: '0.32rem 0.45rem', fontWeight: 700 }} className="gn-green">
-                Yes (via σ_ML = {ols.sigma.toFixed(1)})
-              </td>
-            </tr>
-            <tr
-              onClick={() => {
-                setPath('laplace');
-                if (stage === 'problem') setStage('paths');
-              }}
-              style={{
-                cursor: 'pointer',
-                background: stage !== 'problem' && path === 'laplace' ? 'var(--gn-green-soft)' : undefined,
-              }}
-            >
-              <td style={{ padding: '0.32rem 0.45rem', fontWeight: 700 }} className="gn-green">
-                3. Laplace MLE
-              </td>
-              <td style={{ padding: '0.32rem 0.45rem' }}>Heavy-tail ε ~ Lap(0, b) → L1 loss (robust!)</td>
-              <td style={{ padding: '0.32rem 0.45rem', fontFamily: 'var(--font-mono)', fontWeight: 700 }} className="gn-green">
-                ŷ = {qLap.toFixed(1)} min
-              </td>
-              <td style={{ padding: '0.32rem 0.45rem' }}>Yes (via b_ML = {lap.b.toFixed(1)})</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+function medianOf(nums: number[]): number {
+  const sorted = [...nums].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
-
-/* ══════════════════════════════════════════════════════════════════
-   LAB 1: Gaussian Maximum Likelihood (Slides 7 & 10)
-   Slide 7's exact 3 samples: x₁ = 0.3, x₂ = 1.4, x₃ = 1.7.
-   Compare N(0, 1), N(2, 1), and the exact continuous MLE (μ*, σ*)!
-   ══════════════════════════════════════════════════════════════════ */
-
-const EX1_SAMPLES = [0.3, 1.4, 1.7];
-
-export function MleGaussianSliderLab() {
-  const [mu, setMu] = useState<number>(1.13);
-  const [sigma, setSigma] = useState<number>(1.0);
-
-  const exactMu = EX1_SAMPLES.reduce((a, b) => a + b, 0) / EX1_SAMPLES.length;
-  const exactSigma = Math.sqrt(
-    EX1_SAMPLES.reduce((s, x) => s + (x - exactMu) ** 2, 0) / EX1_SAMPLES.length
-  );
-
-  const densities = EX1_SAMPLES.map((x) => normalPdf(x, mu, sigma));
-  const likelihood = densities.reduce((acc, p) => acc * p, 1);
-  const logLik = Math.log(Math.max(1e-30, likelihood));
-  const nll = -logLik;
-
-  // Left SVG: Gaussian density p(x | μ, σ) + magenta likelihood bars at x₁, x₂, x₃
-  const W = 330;
-  const H = 215;
-  const padL = 36;
-  const padR = 14;
-  const padT = 16;
-  const padB = 30;
-  const xMin = -2.5;
-  const xMax = 4.5;
-  const yMax = 0.85;
-
-  const sx = (x: number) => padL + ((x - xMin) / (xMax - xMin)) * (W - padL - padR);
-  const sy = (y: number) => padT + ((yMax - Math.min(yMax, y)) / yMax) * (H - padT - padB);
-
-  const bellPath = useMemo(() => {
-    const segs: string[] = [];
-    for (let i = 0; i <= 140; i++) {
-      const x = xMin + ((xMax - xMin) * i) / 140;
-      const y = normalPdf(x, mu, sigma);
-      segs.push(`${i === 0 ? 'M' : 'L'} ${sx(x).toFixed(1)} ${sy(y).toFixed(1)}`);
-    }
-    return segs.join(' ');
-  }, [mu, sigma]);
-
-  // Right SVG: Log-Likelihood LL(μ) vs μ (holding current σ fixed)
-  const llCurve = useMemo(() => {
-    const pts: { m: number; ll: number }[] = [];
-    for (let i = 0; i <= 100; i++) {
-      const m = -1.2 + (4.4 * i) / 100;
-      const ll = EX1_SAMPLES.reduce(
-        (s, x) => s + Math.log(Math.max(1e-30, normalPdf(x, m, sigma))),
-        0
-      );
-      pts.push({ m, ll });
-    }
-    return pts;
-  }, [sigma]);
-
-  const maxLL = Math.max(...llCurve.map((p) => p.ll));
-  const minLL = Math.max(maxLL - 12, Math.min(...llCurve.map((p) => p.ll)));
-  const sxM = (m: number) => padL + ((m - -1.2) / 4.4) * (W - padL - padR);
-  const syL = (v: number) =>
-    padT + ((maxLL - Math.max(minLL, Math.min(maxLL, v))) / Math.max(1, maxLL - minLL)) * (H - padT - padB);
-
-  const llPath = llCurve
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${sxM(p.m).toFixed(1)} ${syL(p.ll).toFixed(1)}`)
-    .join(' ');
-
-  return (
-    <div className="gn-lab">
-      <div className="gn-lab-head">
-        <span className="gn-lab-title">
-          Example 1 (Slide 7): Samples <MathFormula tex="x = (0.3,\, 1.4,\, 1.7)" />
-        </span>
-        <div className="gn-btn-row">
-          <button
-            type="button"
-            className={`gn-link-btn ${Math.abs(mu - 0) < 0.03 && Math.abs(sigma - 1) < 0.03 ? 'active' : ''}`}
-            onClick={() => {
-              setMu(0);
-              setSigma(1);
-            }}
-          >
-            N(0, 1)
-          </button>
-          <button
-            type="button"
-            className={`gn-link-btn ${Math.abs(mu - 2) < 0.03 && Math.abs(sigma - 1) < 0.03 ? 'active' : ''}`}
-            onClick={() => {
-              setMu(2);
-              setSigma(1);
-            }}
-          >
-            N(2, 1)
-          </button>
-          <button
-            type="button"
-            className={`gn-link-btn ${Math.abs(mu - exactMu) < 0.04 && Math.abs(sigma - exactSigma) < 0.04 ? 'active' : ''}`}
-            onClick={() => {
-              setMu(Number(exactMu.toFixed(2)));
-              setSigma(Number(exactSigma.toFixed(2)));
-            }}
-          >
-            Exact MLE (μ*={exactMu.toFixed(2)}, σ*={exactSigma.toFixed(2)})
-          </button>
-        </div>
-      </div>
-
-      <div className="gn-readout" style={{ fontFamily: 'inherit', fontSize: '0.84rem', lineHeight: 1.5 }}>
-        <strong>How to read this:</strong> On the left, the <strong className="gn-red">red vertical bars</strong>{' '}
-        show each point&rsquo;s density height <MathFormula tex="p(x_i \mid \mu, \sigma)" />. The{' '}
-        <strong>likelihood</strong> multiplies all three bar heights together. On the right, sliding{' '}
-        <MathFormula tex="\mu" /> moves along the log-likelihood curve — it peaks right at the sample mean{' '}
-        <strong className="gn-green">μ* = 1.13</strong>!
-      </div>
-
-      <div className="gn-plots-grid">
-        {/* Left: Density curve + likelihood height bars */}
-        <div className="gn-plot-col">
-          <div className="gn-plot-heading">
-            <h2>Density p(x | μ, σ) &amp; Bar Heights</h2>
-          </div>
-          <div className="gn-plot-frame">
-            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Gaussian likelihood bars for 3 samples">
-              {[-2, 0, 1, 2, 4].map((gx) => (
-                <g key={gx}>
-                  <line x1={sx(gx)} y1={padT} x2={sx(gx)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
-                  <text x={sx(gx)} y={H - 10} fontSize="10" fill="var(--text-muted)" textAnchor="middle">
-                    {gx}
-                  </text>
-                </g>
-              ))}
-              <line x1={padL} y1={sy(0)} x2={W - padR} y2={sy(0)} stroke="var(--text-muted)" />
-              <line x1={sx(mu)} y1={padT} x2={sx(mu)} y2={sy(0)} stroke="var(--gn-green)" strokeDasharray="3 3" strokeOpacity="0.6" />
-              <path d={bellPath} fill="none" stroke="var(--gn-green)" strokeWidth="2.5" />
-
-              {EX1_SAMPLES.map((x, i) => (
-                <g key={x}>
-                  <line
-                    x1={sx(x)}
-                    y1={sy(0)}
-                    x2={sx(x)}
-                    y2={sy(densities[i])}
-                    stroke="var(--gn-red)"
-                    strokeWidth="2.6"
-                  />
-                  <circle cx={sx(x)} cy={sy(0)} r="4" fill="var(--gn-blue)" />
-                  <circle cx={sx(x)} cy={sy(densities[i])} r="3.5" fill="var(--gn-red)" />
-                </g>
-              ))}
-            </svg>
-          </div>
-        </div>
-
-        {/* Right: Log-Likelihood LL(μ) curve */}
-        <div className="gn-plot-col">
-          <div className="gn-plot-heading">
-            <h2>Log-Likelihood LL(μ) (Peak = MLE)</h2>
-          </div>
-          <div className="gn-plot-frame">
-            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Log-likelihood curve as a function of mean mu">
-              {[-1, 0, 1, 2, 3].map((gm) => (
-                <g key={gm}>
-                  <line x1={sxM(gm)} y1={padT} x2={sxM(gm)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
-                  <text x={sxM(gm)} y={H - 10} fontSize="10" fill="var(--text-muted)" textAnchor="middle">
-                    μ={gm}
-                  </text>
-                </g>
-              ))}
-              <line
-                x1={sxM(exactMu)}
-                y1={padT}
-                x2={sxM(exactMu)}
-                y2={H - padB}
-                stroke="var(--gn-green)"
-                strokeDasharray="3 3"
-              />
-              <path d={llPath} fill="none" stroke="var(--gn-blue)" strokeWidth="2.4" />
-              <circle
-                cx={sxM(Math.max(-1.2, Math.min(3.2, mu)))}
-                cy={syL(logLik)}
-                r="5.5"
-                fill="var(--gn-red)"
-                stroke="var(--surface)"
-                strokeWidth="1.8"
-              />
-              <text
-                x={sxM(exactMu)}
-                y={padT + 11}
-                fontSize="9.5"
-                fontWeight="700"
-                fill="var(--gn-green)"
-                textAnchor="middle"
-              >
-                Peak μ* = {exactMu.toFixed(2)}
-              </text>
-            </svg>
-          </div>
-        </div>
-      </div>
-
-      <div className="gn-controls-quiet">
-        <label className="gn-slider-row">
-          <span>Mean μ</span>
-          <input type="range" min={-1} max={3} step={0.05} value={mu} onChange={(e) => setMu(Number(e.target.value))} />
-          <span className="gn-slider-val">{mu.toFixed(2)}</span>
-        </label>
-        <label className="gn-slider-row">
-          <span>Std σ</span>
-          <input type="range" min={0.4} max={2.0} step={0.05} value={sigma} onChange={(e) => setSigma(Number(e.target.value))} />
-          <span className="gn-slider-val">{sigma.toFixed(2)}</span>
-        </label>
-      </div>
-
-      <div className="gn-readout">
-        <div>
-          p(0.3)·p(1.4)·p(1.7) = ({densities.map((d) => d.toFixed(3)).join(') · (')}) ={' '}
-          <strong className="gn-green">{likelihood.toFixed(5)}</strong>
-        </div>
-        <div>
-          Log-Likelihood <span className="gn-blue">LL = {logLik.toFixed(3)}</span> · Negative
-          Log-Likelihood <span className="gn-red">NLL = {nll.toFixed(3)}</span> (comparing Slide 7:
-          N(2, 1) gives 0.0119 vs. N(0, 1) giving 0.0053 → <strong>N(2, 1) wins</strong>, and μ* = 1.13
-          beats both!).
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ══════════════════════════════════════════════════════════════════
-   LAB 2: Discrete MLE Interactive Solver (Slide 8, Example 2)
-   p(0)=2θ/3, p(1)=θ/3, p(2)=2(1-θ)/3, p(3)=(1-θ)/3
-   Observations: (3,0,2,1,3,2,1,0,2,1) -> counts [2, 3, 3, 2] -> θ* = 0.5
-   ══════════════════════════════════════════════════════════════════ */
-
-export function DiscreteMleLab() {
-  const [counts, setCounts] = useState<[number, number, number, number]>([2, 3, 3, 2]);
-  const [theta, setTheta] = useState<number>(0.5);
-
-  const nTheta = counts[0] + counts[1];
-  const nOneMinus = counts[2] + counts[3];
-  const N = nTheta + nOneMinus;
-  const bestTheta = N > 0 ? nTheta / N : 0.5;
-
-  const logLikAt = (t: number) => {
-    const p = [(2 * t) / 3, t / 3, (2 * (1 - t)) / 3, (1 - t) / 3];
-    return counts.reduce((s, c, i) => s + (c > 0 ? c * Math.log(Math.max(1e-12, p[i])) : 0), 0);
-  };
-
-  const curLL = logLikAt(theta);
-  const maxLL = logLikAt(Math.max(0.01, Math.min(0.99, bestTheta)));
-
-  const setCount = (idx: 0 | 1 | 2 | 3, val: string) => {
-    const v = Math.max(0, Math.round(Number(val) || 0));
-    setCounts((prev) => {
-      const next = [...prev] as [number, number, number, number];
-      next[idx] = v;
-      return next;
-    });
-  };
-
-  return (
-    <div className="gn-lab">
-      <div className="gn-lab-head">
-        <span className="gn-lab-title">
-          Example 2 (Slide 8): Discrete MLE for <MathFormula tex="\theta \in (0, 1)" />
-        </span>
-        <div className="gn-btn-row">
-          <button
-            type="button"
-            className="gn-link-btn"
-            onClick={() => {
-              setCounts([2, 3, 3, 2]);
-              setTheta(0.5);
-            }}
-          >
-            Reset Slide 8 observations
-          </button>
-          <button
-            type="button"
-            className="gn-link-btn active"
-            onClick={() => setTheta(Number(Math.max(0.05, Math.min(0.95, bestTheta)).toFixed(2)))}
-          >
-            Jump to θ* = {bestTheta.toFixed(2)}
-          </button>
-        </div>
-      </div>
-
-      <div style={{ overflowX: 'auto' }}>
-        <table
-          style={{
-            width: '100%',
-            borderCollapse: 'collapse',
-            fontSize: '0.82rem',
-            fontFamily: 'var(--font-mono)',
-          }}
-        >
-          <thead>
-            <tr style={{ borderBottom: '1px solid var(--gn-rule)', color: 'var(--text-muted)' }}>
-              <th style={{ textAlign: 'left', padding: '0.3rem' }}>X</th>
-              <th style={{ textAlign: 'center', padding: '0.3rem' }}>0</th>
-              <th style={{ textAlign: 'center', padding: '0.3rem' }}>1</th>
-              <th style={{ textAlign: 'center', padding: '0.3rem' }}>2</th>
-              <th style={{ textAlign: 'center', padding: '0.3rem' }}>3</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
-              <td style={{ padding: '0.3rem', fontWeight: 700 }}>p(X)</td>
-              <td style={{ textAlign: 'center', padding: '0.3rem' }} className="gn-blue">2θ / 3</td>
-              <td style={{ textAlign: 'center', padding: '0.3rem' }} className="gn-blue">θ / 3</td>
-              <td style={{ textAlign: 'center', padding: '0.3rem' }} className="gn-green">2(1−θ) / 3</td>
-              <td style={{ textAlign: 'center', padding: '0.3rem' }} className="gn-green">(1−θ) / 3</td>
-            </tr>
-            <tr>
-              <td style={{ padding: '0.3rem', fontWeight: 700 }}>Count</td>
-              {([0, 1, 2, 3] as const).map((i) => (
-                <td key={i} style={{ textAlign: 'center', padding: '0.3rem' }}>
-                  <input
-                    type="number"
-                    min={0}
-                    className="gn-num"
-                    value={counts[i]}
-                    aria-label={`Count of X=${i}`}
-                    onChange={(e) => setCount(i, e.target.value)}
-                  />
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div className="gn-controls-quiet">
-        <label className="gn-slider-row">
-          <span>Try θ</span>
-          <input
-            type="range"
-            min={0.05}
-            max={0.95}
-            step={0.01}
-            value={theta}
-            onChange={(e) => setTheta(Number(e.target.value))}
-          />
-          <span className="gn-slider-val">{theta.toFixed(2)}</span>
-        </label>
-      </div>
-
-      <div className="gn-readout">
-        <div>
-          Likelihood <MathFormula tex={`L(\\theta) \\propto \\theta^{${nTheta}}(1-\\theta)^{${nOneMinus}}`} /> →{' '}
-          <MathFormula tex={`\\frac{d}{d\\theta}\\log L(\\theta) = \\frac{${nTheta}}{\\theta} - \\frac{${nOneMinus}}{1-\\theta} = 0 \\implies \\theta_{\\text{ML}} = \\frac{${nTheta}}{${N}} = ${bestTheta.toFixed(3)}`} />
-        </div>
-        <div>
-          At θ = {theta.toFixed(2)}: <span className="gn-blue">LL = {curLL.toFixed(3)}</span> (peak at
-          θ* = {bestTheta.toFixed(2)}: <strong className="gn-green">{maxLL.toFixed(3)}</strong>).
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ══════════════════════════════════════════════════════════════════
-   LAB 3: Gaussian MLE (= OLS) vs Laplace MLE (= L1 Absolute Loss)
-   Slides 13, 18, 20–21: shows confidence band y_new ~ ŷ + N(0, σ²_ML)
-   AND outlier robustness of heavy-tailed Laplace noise!
-   ══════════════════════════════════════════════════════════════════ */
-
-const BASE_REG_PTS = [
-  { x: 0.0, y: 0.43 },
-  { x: 0.1, y: 0.49 },
-  { x: 0.2, y: 0.56 },
-  { x: 0.3, y: 0.61 },
-  { x: 0.4, y: 0.68 },
-  { x: 0.55, y: 0.78 },
-  { x: 0.72, y: 0.91 },
-];
-const OUTLIER_PT = { x: 0.4, y: 1.52 };
 
 function fitOls1D(pts: { x: number; y: number }[]) {
   const n = pts.length;
@@ -931,13 +30,14 @@ function fitOls1D(pts: { x: number; y: number }[]) {
     vx += (p.x - mx) ** 2;
     cov += (p.x - mx) * (p.y - my);
   }
-  const w1 = cov / vx;
+  const w1 = vx > 1e-12 ? cov / vx : 0;
   const w0 = my - w1 * mx;
-  const sigma2 = pts.reduce((s, p) => s + (w0 + w1 * p.x - p.y) ** 2, 0) / n;
-  return { w0, w1, sigma: Math.sqrt(sigma2) };
+  const sse = pts.reduce((s, p) => s + (w0 + w1 * p.x - p.y) ** 2, 0);
+  const sigma2 = sse / n;
+  return { w0, w1, sse, sigma2, sigma: Math.sqrt(sigma2), mx, vx };
 }
 
-/** Exact L1 line fit by checking every pair of points (optimal L1 line passes through 2 points!) */
+/** Exact 1D L1 line fit (an optimal L1 line always passes through a pair of data points) */
 function fitL1Line1D(pts: { x: number; y: number }[]) {
   let best = { w0: 0, w1: 0, loss: Infinity };
   for (let i = 0; i < pts.length; i++) {
@@ -950,194 +50,1375 @@ function fitL1Line1D(pts: { x: number; y: number }[]) {
       if (loss < best.loss) best = { w0, w1, loss };
     }
   }
-  return { w0: best.w0, w1: best.w1, b: best.loss / pts.length };
+  return { w0: best.w0, w1: best.w1, sae: best.loss, b: best.loss / pts.length };
 }
 
-export function GaussianVsLaplaceMleLab() {
-  const [withOutlier, setWithOutlier] = useState<boolean>(true);
-  const pts = useMemo(
-    () => (withOutlier ? [...BASE_REG_PTS, OUTLIER_PT] : BASE_REG_PTS),
-    [withOutlier]
-  );
+/* ══════════════════════════════════════════════════════════════════
+   SECTION 2 LAB: What is Likelihood? (Fixed observations: 4, 5, 7)
+   - One movable Gaussian bell curve (σ = 1 fixed initially)
+   - Residuals, densities, product, likelihood, log-likelihood, SSE
+   - Candidate buttons (5, 6, 5.33) + Animated "Find MLE" + Reset
+   - Separate Likelihood vs Proposed Mean graph clearly distinguishing
+     x-axis (possible observations) vs μ-axis (possible parameter values)
+   ══════════════════════════════════════════════════════════════════ */
 
-  const gauss = useMemo(() => fitOls1D(pts), [pts]);
-  const lap = useMemo(() => fitL1Line1D(pts), [pts]);
+const RUNNING_OBS = [4, 5, 7];
+const EXACT_MEAN = 16 / 3; // 5.3333...
 
-  // Left SVG: Gaussian vs Laplace noise tails (same variance = 1 -> σ=1, b=1/√2)
-  const W = 330;
-  const H = 220;
-  const padL = 36;
-  const padR = 14;
-  const padT = 16;
-  const padB = 30;
+export function LikelihoodExplorerLab() {
+  const [mu, setMu] = useState<number>(5.0);
+  const [sigma, setSigma] = useState<number>(1.0);
+  const [isAnimating, setIsAnimating] = useState<boolean>(false);
+  const [showSigmaControl, setShowSigmaControl] = useState<boolean>(false);
+  const animRef = useRef<number | null>(null);
 
-  const sxN = (z: number) => padL + ((z + 4) / 8) * (W - padL - padR);
-  const syN = (v: number) => padT + ((0.76 - v) / 0.76) * (H - padT - padB);
-
-  const gaussNoisePath = useMemo(() => {
-    const s: string[] = [];
-    for (let i = 0; i <= 140; i++) {
-      const z = -4 + (8 * i) / 140;
-      s.push(`${i === 0 ? 'M' : 'L'} ${sxN(z).toFixed(1)} ${syN(normalPdf(z, 0, 1)).toFixed(1)}`);
-    }
-    return s.join(' ');
+  useEffect(() => {
+    return () => {
+      if (animRef.current !== null) cancelAnimationFrame(animRef.current);
+    };
   }, []);
 
-  const lapNoisePath = useMemo(() => {
-    const b = 1 / Math.SQRT2;
-    const s: string[] = [];
-    for (let i = 0; i <= 140; i++) {
-      const z = -4 + (8 * i) / 140;
-      s.push(`${i === 0 ? 'M' : 'L'} ${sxN(z).toFixed(1)} ${syN(laplacePdf(z, 0, b)).toFixed(1)}`);
+  const animateToMle = () => {
+    if (animRef.current !== null) cancelAnimationFrame(animRef.current);
+    const startMu = mu;
+    const targetMu = EXACT_MEAN;
+    const duration = 900;
+    const t0 = performance.now();
+    setIsAnimating(true);
+
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - t0) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setMu(startMu + (targetMu - startMu) * eased);
+      if (p < 1) {
+        animRef.current = requestAnimationFrame(tick);
+      } else {
+        setMu(targetMu);
+        setIsAnimating(false);
+        animRef.current = null;
+      }
+    };
+    animRef.current = requestAnimationFrame(tick);
+  };
+
+  const reset = () => {
+    if (animRef.current !== null) cancelAnimationFrame(animRef.current);
+    setIsAnimating(false);
+    setMu(5.0);
+    setSigma(1.0);
+  };
+
+  const residuals = RUNNING_OBS.map((x) => x - mu);
+  const densities = RUNNING_OBS.map((x) => normalPdf(x, mu, sigma));
+  const likelihood = densities.reduce((acc, d) => acc * d, 1);
+  const logLik = densities.reduce((acc, d) => acc + Math.log(Math.max(1e-300, d)), 0);
+  const sse = residuals.reduce((acc, r) => acc + r * r, 0);
+
+  // Graph 1 (Data space: horizontal axis = possible observations x)
+  const W = 540;
+  const H = 225;
+  const padL = 44;
+  const padR = 20;
+  const padT = 18;
+  const padB = 34;
+  const xMin = 1.0;
+  const xMax = 10.0;
+  const yMax = Math.max(0.46, normalPdf(0, 0, sigma) * 1.15);
+
+  const sx = (x: number) => padL + ((x - xMin) / (xMax - xMin)) * (W - padL - padR);
+  const sy = (y: number) => padT + ((yMax - Math.min(yMax, y)) / yMax) * (H - padT - padB);
+
+  const bellPath = useMemo(() => {
+    const segs: string[] = [];
+    for (let i = 0; i <= 150; i++) {
+      const x = xMin + ((xMax - xMin) * i) / 150;
+      segs.push(`${i === 0 ? 'M' : 'L'} ${sx(x).toFixed(1)} ${sy(normalPdf(x, mu, sigma)).toFixed(1)}`);
     }
-    return s.join(' ');
-  }, []);
+    return segs.join(' ');
+  }, [mu, sigma, yMax]);
 
-  // Right SVG: Regression lines + Gaussian ±1.5σ uncertainty band
-  const sxR = (x: number) => padL + ((x + 0.1) / 1.0) * (W - padL - padR);
-  const syR = (y: number) => padT + ((1.7 - y) / 1.45) * (H - padT - padB);
+  // Graph 2 (Parameter space: horizontal axis = possible parameter values μ)
+  const muMin = 2.5;
+  const muMax = 8.2;
+  const likCurve = useMemo(() => {
+    const pts: { m: number; L: number }[] = [];
+    for (let i = 0; i <= 120; i++) {
+      const m = muMin + ((muMax - muMin) * i) / 120;
+      const L = RUNNING_OBS.reduce((acc, x) => acc * normalPdf(x, m, sigma), 1);
+      pts.push({ m, L });
+    }
+    return pts;
+  }, [sigma]);
 
-  const bandPoly = `${sxR(-0.08)},${syR(gauss.w0 + gauss.w1 * -0.08 + 1.5 * gauss.sigma)} ${sxR(0.85)},${syR(
-    gauss.w0 + gauss.w1 * 0.85 + 1.5 * gauss.sigma
-  )} ${sxR(0.85)},${syR(gauss.w0 + gauss.w1 * 0.85 - 1.5 * gauss.sigma)} ${sxR(-0.08)},${syR(
-    gauss.w0 + gauss.w1 * -0.08 - 1.5 * gauss.sigma
-  )}`;
+  const maxL = Math.max(...likCurve.map((p) => p.L), 1e-6);
+  const sxM = (m: number) => padL + ((m - muMin) / (muMax - muMin)) * (W - padL - padR);
+  const syL = (v: number) => padT + ((maxL * 1.12 - v) / (maxL * 1.12)) * (H - padT - padB);
+
+  const likPath = likCurve
+    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${sxM(p.m).toFixed(1)} ${syL(p.L).toFixed(1)}`)
+    .join(' ');
+
+  const candidateRows = [5, 6, EXACT_MEAN].map((m) => {
+    const ds = RUNNING_OBS.map((x) => normalPdf(x, m, sigma));
+    const L = ds.reduce((a, b) => a * b, 1);
+    const s = RUNNING_OBS.reduce((a, x) => a + (x - m) ** 2, 0);
+    return { m, L, ll: Math.log(Math.max(1e-300, L)), sse: s };
+  });
 
   return (
     <div className="gn-lab">
       <div className="gn-lab-head">
         <span className="gn-lab-title">
-          Gaussian MLE (OLS) vs. Laplace MLE (L1) &amp; Outliers (Slides 18, 20–21)
+          Interactive · Testing candidate means <MathFormula tex="\mu" /> on fixed weights 4, 5, 7 (σ = {sigma.toFixed(1)})
         </span>
         <div className="gn-btn-row">
           <button
             type="button"
-            className={`gn-link-btn ${withOutlier ? 'active' : ''}`}
-            onClick={() => setWithOutlier((o) => !o)}
+            className={`gn-link-btn ${Math.abs(mu - 5) < 0.03 ? 'active' : ''}`}
+            onClick={() => setMu(5)}
           >
-            {withOutlier ? 'Remove outlier (0.4, 1.52)' : 'Add outlier (0.4, 1.52)'}
+            Try μ = 5
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${Math.abs(mu - 6) < 0.03 ? 'active' : ''}`}
+            onClick={() => setMu(6)}
+          >
+            Try μ = 6
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${Math.abs(mu - EXACT_MEAN) < 0.03 ? 'active' : ''}`}
+            onClick={() => setMu(EXACT_MEAN)}
+          >
+            Try μ = 5.33
+          </button>
+          <button
+            type="button"
+            className="gn-link-btn active"
+            onClick={animateToMle}
+            disabled={isAnimating}
+          >
+            {isAnimating ? 'Moving to MLE…' : 'Find maximum likelihood estimate'}
+          </button>
+          <button type="button" className="gn-link-btn" onClick={reset}>
+            Reset
           </button>
         </div>
       </div>
 
-      <div className="gn-plots-grid">
-        {/* Left: Gaussian vs Laplace noise shape */}
-        <div className="gn-plot-col">
-          <div className="gn-plot-heading">
-            <h2>Noise Assumption: Gaussian vs. Laplace</h2>
+      {/* Controls */}
+      <div className="gn-controls-quiet">
+        <label className="gn-slider-row">
+          <span>Proposed μ</span>
+          <input
+            type="range"
+            min={3.0}
+            max={7.5}
+            step={0.01}
+            value={mu}
+            onChange={(e) => setMu(Number(e.target.value))}
+          />
+          <span className="gn-slider-val">μ = {mu.toFixed(2)}</span>
+        </label>
+        {showSigmaControl ? (
+          <label className="gn-slider-row">
+            <span>Assumed σ</span>
+            <input
+              type="range"
+              min={0.6}
+              max={2.0}
+              step={0.05}
+              value={sigma}
+              onChange={(e) => setSigma(Number(e.target.value))}
+            />
+            <span className="gn-slider-val">σ = {sigma.toFixed(2)}</span>
+          </label>
+        ) : (
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            Noise spread fixed at <strong>σ = 1</strong> for simplicity.{' '}
+            <button
+              type="button"
+              className="gn-link-btn"
+              style={{ padding: '0.12rem 0.45rem', fontSize: '0.76rem' }}
+              onClick={() => setShowSigmaControl(true)}
+            >
+              Unlock σ slider
+            </button>
           </div>
-          <p className="gn-plot-sub">
-            <span className="gn-green">Laplace</span> has <strong>heavier tails</strong> than{' '}
-            <span className="gn-red">Gaussian</span>, so outliers are far less surprising.
-          </p>
-          <div className="gn-plot-frame">
-            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Gaussian vs Laplace noise distribution">
-              {[-3, 0, 3].map((z) => (
-                <g key={z}>
-                  <line x1={sxN(z)} y1={padT} x2={sxN(z)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
-                  <text x={sxN(z)} y={H - 10} fontSize="10" fill="var(--text-muted)" textAnchor="middle">
-                    {z}
-                  </text>
-                </g>
-              ))}
-              <line x1={padL} y1={syN(0)} x2={W - padR} y2={syN(0)} stroke="var(--text-muted)" />
-              <path d={gaussNoisePath} fill="none" stroke="var(--gn-red)" strokeWidth="2.3" strokeDasharray="5 3" />
-              <path d={lapNoisePath} fill="none" stroke="var(--gn-green)" strokeWidth="2.5" />
-              <g transform={`translate(${W - 122}, ${padT + 6})`}>
-                <rect x="0" y="0" width="102" height="34" rx="5" fill="var(--surface)" stroke="var(--gn-rule)" />
-                <line x1="7" y1="12" x2="21" y2="12" stroke="var(--gn-red)" strokeWidth="2.2" strokeDasharray="4 2" />
-                <text x="26" y="15" fontSize="9.5" fill="var(--text)">Gaussian (ℓ₂)</text>
-                <line x1="7" y1="25" x2="21" y2="25" stroke="var(--gn-green)" strokeWidth="2.4" />
-                <text x="26" y="28" fontSize="9.5" fill="var(--text)">Laplace (ℓ₁)</text>
-              </g>
-            </svg>
-          </div>
-        </div>
+        )}
+      </div>
 
-        {/* Right: Fitted lines + confidence band */}
-        <div className="gn-plot-col">
-          <div className="gn-plot-heading">
-            <h2>MLE Fit + Predictive Uncertainty Band</h2>
-          </div>
-          <p className="gn-plot-sub">
-            Toggle the outlier: <span className="gn-red">Gaussian MLE</span> gets pulled up (and its{' '}
-            <MathFormula tex="\sigma_{\text{ML}}" /> band inflates!), while{' '}
-            <span className="gn-green">Laplace MLE</span> stays anchored.
-          </p>
-          <div className="gn-plot-frame">
-            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Gaussian MLE vs Laplace MLE line fit with outlier">
-              <defs>
-                <clipPath id="ch9-reg-clip">
-                  <rect x={padL} y={padT} width={W - padL - padR} height={H - padT - padB} />
-                </clipPath>
-              </defs>
-              {[0, 0.4, 0.8].map((gx) => (
-                <g key={gx}>
-                  <line x1={sxR(gx)} y1={padT} x2={sxR(gx)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
-                  <text x={sxR(gx)} y={H - 10} fontSize="10" fill="var(--text-muted)" textAnchor="middle">
-                    {gx}
-                  </text>
-                </g>
-              ))}
-              {[0.4, 0.8, 1.2, 1.6].map((gy) => (
-                <g key={gy}>
-                  <line x1={padL} y1={syR(gy)} x2={W - padR} y2={syR(gy)} stroke="var(--gn-rule)" strokeDasharray="3 4" />
-                  <text x={padL - 6} y={syR(gy) + 3.5} fontSize="10" fill="var(--text-muted)" textAnchor="end">
-                    {gy.toFixed(1)}
-                  </text>
-                </g>
-              ))}
-              <g clipPath="url(#ch9-reg-clip)">
-                {/* Gaussian predictive confidence band ±1.5 σ_ML */}
-                <polygon points={bandPoly} fill="var(--gn-red)" fillOpacity="0.11" />
-                {/* Gaussian MLE (= OLS) */}
-                <line
-                  x1={sxR(-0.08)}
-                  y1={syR(gauss.w0 + gauss.w1 * -0.08)}
-                  x2={sxR(0.85)}
-                  y2={syR(gauss.w0 + gauss.w1 * 0.85)}
-                  stroke="var(--gn-red)"
-                  strokeWidth="2.3"
-                  strokeDasharray="5 3"
-                />
-                {/* Laplace MLE (= L1 absolute loss) */}
-                <line
-                  x1={sxR(-0.08)}
-                  y1={syR(lap.w0 + lap.w1 * -0.08)}
-                  x2={sxR(0.85)}
-                  y2={syR(lap.w0 + lap.w1 * 0.85)}
-                  stroke="var(--gn-green)"
-                  strokeWidth="2.5"
-                />
-                {BASE_REG_PTS.map((p, i) => (
-                  <circle key={i} cx={sxR(p.x)} cy={syR(p.y)} r="3.8" fill="var(--gn-blue)" />
-                ))}
-                {withOutlier && (
-                  <circle
-                    cx={sxR(OUTLIER_PT.x)}
-                    cy={syR(OUTLIER_PT.y)}
-                    r="5"
-                    fill="var(--gn-red)"
-                    stroke="var(--surface)"
-                    strokeWidth="1.5"
-                  />
-                )}
+      {/* GRAPH 1: Data space (x-axis = possible observations) */}
+      <div>
+        <div className="gn-plot-heading" style={{ marginBottom: '0.25rem' }}>
+          <h2>Graph 1 — Data space: Density curve p(x | μ = {mu.toFixed(2)}, σ = {sigma.toFixed(1)})</h2>
+        </div>
+        <p className="gn-note" style={{ fontSize: '0.84rem', marginBottom: '0.45rem' }}>
+          <strong>Horizontal axis = possible observations x.</strong> The three blue dots (4, 5, 7) are{' '}
+          <strong>locked in place</strong>. Moving μ slides the bell curve; the{' '}
+          <strong className="gn-red">red vertical bars</strong> are the density height at each observation.
+        </p>
+        <div className="gn-plot-frame">
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Gaussian density curve with fixed observations 4, 5, and 7">
+            {[2, 3, 4, 5, 6, 7, 8, 9].map((gx) => (
+              <g key={gx}>
+                <line x1={sx(gx)} y1={padT} x2={sx(gx)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+                <text x={sx(gx)} y={H - 12} fontSize="10" fill="var(--text-muted)" textAnchor="middle">
+                  {gx}
+                </text>
               </g>
-            </svg>
-          </div>
+            ))}
+            <line x1={padL} y1={sy(0)} x2={W - padR} y2={sy(0)} stroke="var(--text-muted)" />
+            <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="var(--text-muted)" />
+            <text x={padL - 8} y={padT + 8} fontSize="9.5" fill="var(--text-muted)" textAnchor="end">
+              p(x|μ)
+            </text>
+            <text x={W - padR} y={H - 12} fontSize="9.5" fill="var(--text-muted)" textAnchor="end">
+              observation x
+            </text>
+
+            {/* Proposed mean vertical line */}
+            <line
+              x1={sx(mu)}
+              y1={padT}
+              x2={sx(mu)}
+              y2={sy(0)}
+              stroke="var(--gn-green)"
+              strokeDasharray="4 3"
+              strokeWidth="1.8"
+            />
+            <text x={sx(mu)} y={padT - 4} fontSize="10" fontWeight="700" fill="var(--gn-green)" textAnchor="middle">
+              μ = {mu.toFixed(2)}
+            </text>
+
+            {/* Bell curve */}
+            <path d={bellPath} fill="var(--gn-green)" fillOpacity="0.08" stroke="var(--gn-green)" strokeWidth="2.5" />
+
+            {/* Fixed observations + density height bars + horizontal residual lines */}
+            {RUNNING_OBS.map((x, i) => {
+              const d = densities[i];
+              const res = residuals[i];
+              const yResBar = sy(0) - 8 - i * 10;
+              return (
+                <g key={x}>
+                  {/* Residual indicator from mu to x */}
+                  <line
+                    x1={sx(mu)}
+                    y1={yResBar}
+                    x2={sx(x)}
+                    y2={yResBar}
+                    stroke="var(--gn-blue)"
+                    strokeWidth="1.3"
+                    strokeOpacity="0.5"
+                    strokeDasharray="2 2"
+                  />
+                  {/* Vertical density height bar */}
+                  <line
+                    x1={sx(x)}
+                    y1={sy(0)}
+                    x2={sx(x)}
+                    y2={sy(d)}
+                    stroke="var(--gn-red)"
+                    strokeWidth="2.8"
+                  />
+                  <circle cx={sx(x)} cy={sy(0)} r="4.5" fill="var(--gn-blue)" />
+                  <circle cx={sx(x)} cy={sy(d)} r="3.6" fill="var(--gn-red)" />
+                  <text
+                    x={sx(x)}
+                    y={sy(d) - 7}
+                    fontSize="9.5"
+                    fontWeight="700"
+                    fill="var(--gn-red)"
+                    textAnchor="middle"
+                  >
+                    {d.toFixed(3)}
+                  </text>
+                  <text
+                    x={sx(x)}
+                    y={sy(0) + 12}
+                    fontSize="8.8"
+                    fill="var(--gn-blue)"
+                    textAnchor="middle"
+                    fontFamily="var(--font-mono)"
+                  >
+                    r={res >= 0 ? `+${res.toFixed(2)}` : res.toFixed(2)}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
         </div>
       </div>
 
+      {/* Live calculation breakdown */}
+      <div className="gn-readout" style={{ lineHeight: 1.7 }}>
+        <div>
+          <strong>1. Residuals</strong> <MathFormula tex="r_i = x_i - \mu" />:{' '}
+          {residuals.map((r, i) => (
+            <span key={i}>
+              ({RUNNING_OBS[i]} − {mu.toFixed(2)}) = <strong className="gn-blue">{r >= 0 ? `+${r.toFixed(2)}` : r.toFixed(2)}</strong>
+              {i < 2 ? ',  ' : ''}
+            </span>
+          ))}
+        </div>
+        <div>
+          <strong>2. Probability densities</strong> <MathFormula tex="p(x_i \mid \mu, \sigma)" />:{' '}
+          <span className="gn-red">
+            p(4) = {densities[0].toFixed(4)} · p(5) = {densities[1].toFixed(4)} · p(7) = {densities[2].toFixed(4)}
+          </span>
+        </div>
+        <div>
+          <strong>3. Multiply densities → Likelihood</strong>{' '}
+          <MathFormula tex="L(\mu) = p(4|\mu)\cdot p(5|\mu)\cdot p(7|\mu)" /> ={' '}
+          {densities.map((d) => d.toFixed(4)).join(' × ')} ={' '}
+          <strong className="gn-green">{likelihood.toFixed(6)}</strong>
+        </div>
+        <div>
+          <strong>4. Log-likelihood</strong> <MathFormula tex="\text{LL}(\mu) = \ln L(\mu)" /> ={' '}
+          <strong className="gn-blue">{logLik.toFixed(4)}</strong> &nbsp;|&nbsp;{' '}
+          <strong>Sum of squared errors</strong> <MathFormula tex="\text{SSE} = \sum(x_i-\mu)^2" /> ={' '}
+          <strong className="gn-red">{sse.toFixed(4)}</strong>
+          {Math.abs(mu - EXACT_MEAN) < 0.02 && (
+            <span className="gn-green"> &nbsp;✓ Minimum SSE = 4.6667 &amp; Maximum Likelihood!</span>
+          )}
+        </div>
+      </div>
+
+      {/* Candidate comparison mini-table */}
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
+          <thead>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)', color: 'var(--text-muted)', textAlign: 'left' }}>
+              <th style={{ padding: '0.32rem 0.5rem' }}>Candidate μ</th>
+              <th style={{ padding: '0.32rem 0.5rem' }}>SSE = Σ(xᵢ − μ)²</th>
+              <th style={{ padding: '0.32rem 0.5rem' }}>Likelihood L(μ)</th>
+              <th style={{ padding: '0.32rem 0.5rem' }}>Log-likelihood LL(μ)</th>
+              <th style={{ padding: '0.32rem 0.5rem' }}>Verdict</th>
+            </tr>
+          </thead>
+          <tbody>
+            {candidateRows.map((row) => {
+              const isBest = Math.abs(row.m - EXACT_MEAN) < 0.01;
+              return (
+                <tr
+                  key={row.m}
+                  onClick={() => setMu(row.m)}
+                  style={{
+                    borderBottom: '1px solid var(--gn-rule)',
+                    cursor: 'pointer',
+                    background: Math.abs(mu - row.m) < 0.04 ? 'var(--gn-green-soft)' : undefined,
+                  }}
+                >
+                  <td style={{ padding: '0.32rem 0.5rem', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                    μ = {isBest ? '5.33 (16/3)' : row.m.toFixed(0)}
+                  </td>
+                  <td style={{ padding: '0.32rem 0.5rem', fontFamily: 'var(--font-mono)' }}>{row.sse.toFixed(3)}</td>
+                  <td style={{ padding: '0.32rem 0.5rem', fontFamily: 'var(--font-mono)' }}>{row.L.toFixed(6)}</td>
+                  <td style={{ padding: '0.32rem 0.5rem', fontFamily: 'var(--font-mono)' }}>{row.ll.toFixed(4)}</td>
+                  <td style={{ padding: '0.32rem 0.5rem' }}>
+                    {isBest ? (
+                      <strong className="gn-green">Winner (MLE — smallest SSE, highest L)</strong>
+                    ) : row.m === 5 ? (
+                      <span>Good, but shifted slightly left of 7</span>
+                    ) : (
+                      <span className="gn-red">Worse — pulls too far from 4</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* GRAPH 2: Parameter space (horizontal axis = possible parameter values μ) */}
+      <div style={{ marginTop: '0.25rem' }}>
+        <div className="gn-plot-heading" style={{ marginBottom: '0.25rem' }}>
+          <h2>Graph 2 — Parameter space: Likelihood L(μ) vs. proposed parameter μ</h2>
+        </div>
+        <p className="gn-note" style={{ fontSize: '0.84rem', marginBottom: '0.45rem' }}>
+          <strong>Horizontal axis = possible parameter values μ (NOT observations!).</strong> Each point on
+          this curve takes the entire Graph 1 at that μ, multiplies its three red bars, and plots that
+          single number. <em>Notice:</em> this curve does <strong>not</strong> integrate to 1 — it is a{' '}
+          <strong>score function</strong> over candidate parameters, not a probability distribution over μ!
+        </p>
+        <div className="gn-plot-frame">
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Likelihood curve L(mu) plotted against parameter mu">
+            {[3, 4, 5, 6, 7, 8].map((gm) => (
+              <g key={gm}>
+                <line x1={sxM(gm)} y1={padT} x2={sxM(gm)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+                <text x={sxM(gm)} y={H - 12} fontSize="10" fill="var(--text-muted)" textAnchor="middle">
+                  μ={gm}
+                </text>
+              </g>
+            ))}
+            <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="var(--text-muted)" />
+            <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="var(--text-muted)" />
+            <text x={padL - 8} y={padT + 8} fontSize="9.5" fill="var(--text-muted)" textAnchor="end">
+              L(μ)
+            </text>
+            <text x={W - padR} y={H - 12} fontSize="9.5" fill="var(--text-muted)" textAnchor="end">
+              proposed parameter μ
+            </text>
+
+            {/* Peak line at 5.33 */}
+            <line
+              x1={sxM(EXACT_MEAN)}
+              y1={padT}
+              x2={sxM(EXACT_MEAN)}
+              y2={H - padB}
+              stroke="var(--gn-green)"
+              strokeDasharray="4 3"
+              strokeWidth="1.6"
+            />
+            <text
+              x={sxM(EXACT_MEAN) + 6}
+              y={padT + 12}
+              fontSize="10"
+              fontWeight="700"
+              fill="var(--gn-green)"
+            >
+              Peak = MLE μ̂ = 5.33
+            </text>
+
+            <path d={likPath} fill="none" stroke="var(--gn-blue)" strokeWidth="2.6" />
+
+            {/* Current slider position dot */}
+            <circle
+              cx={sxM(Math.max(muMin, Math.min(muMax, mu)))}
+              cy={syL(likelihood)}
+              r="5.5"
+              fill="var(--gn-red)"
+              stroke="var(--surface)"
+              strokeWidth="2"
+            />
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SECTION 4 LAB: Why Logarithms? (Coin: H, H, T -> p* = 2/3)
+   Synchronised graphs of L(p), LL(p), and NLL(p)
+   ══════════════════════════════════════════════════════════════════ */
+
+export function LogarithmTransformLab() {
+  const [p, setP] = useState<number>(0.5);
+  const pOpt = 2 / 3;
+
+  const L = (v: number) => v * v * (1 - v);
+  const LL = (v: number) => 2 * Math.log(v) + Math.log(1 - v);
+  const NLL = (v: number) => -LL(v);
+
+  const W = 210;
+  const H = 150;
+  const padL = 32;
+  const padR = 12;
+  const padT = 16;
+  const padB = 26;
+
+  const sx = (v: number) => padL + v * (W - padL - padR);
+
+  const curves = useMemo(() => {
+    const xs: number[] = [];
+    for (let i = 1; i <= 99; i++) xs.push(i / 100);
+    const lPts = xs.map((v) => ({ v, y: L(v) }));
+    const llPts = xs.map((v) => ({ v, y: LL(v) }));
+    const nllPts = xs.map((v) => ({ v, y: NLL(v) }));
+    return { lPts, llPts, nllPts };
+  }, []);
+
+  const makePath = (pts: { v: number; y: number }[], yMin: number, yMax: number) =>
+    pts
+      .map((pt, i) => {
+        const clamped = Math.max(yMin, Math.min(yMax, pt.y));
+        const py = padT + ((yMax - clamped) / (yMax - yMin)) * (H - padT - padB);
+        return `${i === 0 ? 'M' : 'L'} ${sx(pt.v).toFixed(1)} ${py.toFixed(1)}`;
+      })
+      .join(' ');
+
+  const syOf = (val: number, yMin: number, yMax: number) =>
+    padT + ((yMax - Math.max(yMin, Math.min(yMax, val))) / (yMax - yMin)) * (H - padT - padB);
+
+  const lPath = makePath(curves.lPts, 0, 0.17);
+  const llPath = makePath(curves.llPts, -5.5, -1.5);
+  const nllPath = makePath(curves.nllPts, 1.5, 5.5);
+
+  const charts = [
+    {
+      title: '1. Maximise L(p)',
+      formula: 'p²(1−p)',
+      path: lPath,
+      color: 'var(--gn-blue)',
+      curY: syOf(L(p), 0, 0.17),
+      optY: syOf(L(pOpt), 0, 0.17),
+      valStr: L(p).toFixed(4),
+      tag: 'Peak at 2/3',
+    },
+    {
+      title: '2. Maximise LL(p)',
+      formula: '2 ln p + ln(1−p)',
+      path: llPath,
+      color: 'var(--gn-green)',
+      curY: syOf(LL(p), -5.5, -1.5),
+      optY: syOf(LL(pOpt), -5.5, -1.5),
+      valStr: LL(p).toFixed(3),
+      tag: 'Peak at 2/3',
+    },
+    {
+      title: '3. Minimise NLL(p)',
+      formula: '−2 ln p − ln(1−p)',
+      path: nllPath,
+      color: 'var(--gn-red)',
+      curY: syOf(NLL(p), 1.5, 5.5),
+      optY: syOf(NLL(pOpt), 1.5, 5.5),
+      valStr: NLL(p).toFixed(3),
+      tag: 'Valley at 2/3',
+    },
+  ];
+
+  return (
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          Synchronised optima for Coin Flips (H, H, T) — all three hit p* = 2/3 ≈ 0.67
+        </span>
+        <div className="gn-btn-row">
+          <button
+            type="button"
+            className="gn-link-btn active"
+            onClick={() => setP(Number(pOpt.toFixed(2)))}
+          >
+            Jump to p* = 2/3
+          </button>
+          <button type="button" className="gn-link-btn" onClick={() => setP(0.5)}>
+            Reset (p = 0.5)
+          </button>
+        </div>
+      </div>
+
+      <div className="gn-controls-quiet">
+        <label className="gn-slider-row">
+          <span>Coin bias p</span>
+          <input
+            type="range"
+            min={0.08}
+            max={0.94}
+            step={0.01}
+            value={p}
+            onChange={(e) => setP(Number(e.target.value))}
+          />
+          <span className="gn-slider-val">p = {p.toFixed(2)}</span>
+        </label>
+      </div>
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+          gap: '0.85rem',
+        }}
+      >
+        {charts.map((c) => (
+          <div key={c.title} className="gn-plot-frame" style={{ padding: '0.5rem 0.55rem' }}>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: c.color, marginBottom: '0.2rem' }}>
+              {c.title}{' '}
+              <span style={{ fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '0.74rem' }}>
+                ({c.valStr})
+              </span>
+            </div>
+            <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={c.title}>
+              <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="var(--border-strong)" />
+              <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="var(--border-strong)" />
+              {/* Vertical optimum line at p = 2/3 */}
+              <line
+                x1={sx(pOpt)}
+                y1={padT}
+                x2={sx(pOpt)}
+                y2={H - padB}
+                stroke="var(--gn-green)"
+                strokeDasharray="3 3"
+                strokeWidth="1.4"
+              />
+              <path d={c.path} fill="none" stroke={c.color} strokeWidth="2.3" />
+              <circle cx={sx(pOpt)} cy={c.optY} r="3.6" fill="var(--gn-green)" />
+              <circle cx={sx(p)} cy={c.curY} r="4.8" fill="var(--gn-red)" stroke="var(--surface)" strokeWidth="1.6" />
+              <text x={sx(0)} y={H - 8} fontSize="8.5" fill="var(--text-muted)" textAnchor="middle">0</text>
+              <text x={sx(pOpt)} y={H - 8} fontSize="8.8" fontWeight="700" fill="var(--gn-green)" textAnchor="middle">2/3</text>
+              <text x={sx(1)} y={H - 8} fontSize="8.5" fill="var(--text-muted)" textAnchor="middle">1</text>
+              <text x={padL + 4} y={padT + 8} fontSize="8.3" fill="var(--text-muted)" fontFamily="var(--font-mono)">
+                {c.tag}
+              </text>
+            </svg>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SECTION 5 LAB: Gaussian vs Laplace vs Least Squares + Outlier (7 -> 50)
+   Simultaneously shows:
+   1. 1D Editable observations (default 4, 5, 7) + draggable outlier (7 -> 50):
+      - Mean (Gaussian MLE) vs Median (Laplace MLE)
+      - Gaussian vs Laplace densities & Squared vs Absolute loss curves
+   2. 2D Regression lines when multiple x values are used (same outlier drag!)
+   ══════════════════════════════════════════════════════════════════ */
+
+const BASE_REG_POINTS = [
+  { x: 1, y: 4 },
+  { x: 2, y: 5 },
+  { x: 3, y: 6 },
+  { x: 4, y: 7 },
+];
+
+export function GaussianVsLaplaceComparisonLab() {
+  const [obs, setObs] = useState<[number, number, number]>([4, 5, 7]);
+  const [viewMode, setViewMode] = useState<'1d' | 'regression'>('1d');
+
+  const meanVal = (obs[0] + obs[1] + obs[2]) / 3;
+  const medVal = medianOf(obs);
+
+  // For 2D regression mode, point 4's y is tied to obs[2] (draggable 7 -> 50!)
+  const regPts = useMemo(
+    () => [
+      BASE_REG_POINTS[0],
+      BASE_REG_POINTS[1],
+      BASE_REG_POINTS[2],
+      { x: 4, y: obs[2] },
+    ],
+    [obs]
+  );
+
+  const olsFit = useMemo(() => fitOls1D(regPts), [regPts]);
+  const lapFit = useMemo(() => fitL1Line1D(regPts), [regPts]);
+
+  // Density & Loss SVG geometry (1D)
+  const W = 310;
+  const H = 195;
+  const padL = 36;
+  const padR = 14;
+  const padT = 16;
+  const padB = 28;
+
+  // Noise density comparison (same variance = 1 -> σ = 1, b = 1/√2)
+  const sxZ = (z: number) => padL + ((z + 4) / 8) * (W - padL - padR);
+  const syD = (d: number) => padT + ((0.76 - d) / 0.76) * (H - padT - padB);
+  const gaussDensPath = useMemo(() => {
+    const s: string[] = [];
+    for (let i = 0; i <= 120; i++) {
+      const z = -4 + (8 * i) / 120;
+      s.push(`${i === 0 ? 'M' : 'L'} ${sxZ(z).toFixed(1)} ${syD(normalPdf(z, 0, 1)).toFixed(1)}`);
+    }
+    return s.join(' ');
+  }, []);
+  const lapDensPath = useMemo(() => {
+    const b = 1 / Math.SQRT2;
+    const s: string[] = [];
+    for (let i = 0; i <= 120; i++) {
+      const z = -4 + (8 * i) / 120;
+      s.push(`${i === 0 ? 'M' : 'L'} ${sxZ(z).toFixed(1)} ${syD(laplacePdf(z, 0, b)).toFixed(1)}`);
+    }
+    return s.join(' ');
+  }, []);
+
+  // Loss curves r^2 vs |r|
+  const syLoss = (v: number) => padT + ((16 - Math.min(16, v)) / 16) * (H - padT - padB);
+  const sqLossPath = useMemo(() => {
+    const s: string[] = [];
+    for (let i = 0; i <= 100; i++) {
+      const r = -4 + (8 * i) / 100;
+      s.push(`${i === 0 ? 'M' : 'L'} ${sxZ(r).toFixed(1)} ${syLoss(r * r).toFixed(1)}`);
+    }
+    return s.join(' ');
+  }, []);
+  const absLossPath = useMemo(() => {
+    const s: string[] = [];
+    for (let i = 0; i <= 100; i++) {
+      const r = -4 + (8 * i) / 100;
+      s.push(`${i === 0 ? 'M' : 'L'} ${sxZ(r).toFixed(1)} ${syLoss(Math.abs(r)).toFixed(1)}`);
+    }
+    return s.join(' ');
+  }, []);
+
+  // 2D regression plot coords
+  const RW = 520;
+  const RH = 220;
+  const rYMax = Math.max(12, obs[2] + 4);
+  const sxR = (x: number) => 42 + ((x - 0.5) / 4.0) * (RW - 60);
+  const syR = (y: number) => 16 + ((rYMax - y) / rYMax) * (RH - 44);
+
+  // Number-line visual for 1D Mean vs Median pull
+  const NLW = 520;
+  const NLH = 74;
+  const nlMax = Math.max(10, ...obs) + 2;
+  const sxNL = (v: number) => 28 + (Math.max(0, v) / nlMax) * (NLW - 56);
+
+  return (
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          Interactive · Drag the 3rd observation from 7 → 50 and watch Gaussian vs. Laplace react
+        </span>
+        <div className="gn-btn-row">
+          <button
+            type="button"
+            className={`gn-link-btn ${viewMode === '1d' ? 'active' : ''}`}
+            onClick={() => setViewMode('1d')}
+          >
+            1D Location (Mean vs Median)
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${viewMode === 'regression' ? 'active' : ''}`}
+            onClick={() => setViewMode('regression')}
+          >
+            Regression Lines (Multiple x)
+          </button>
+          <button
+            type="button"
+            className="gn-link-btn"
+            onClick={() => setObs([4, 5, 50])}
+          >
+            Set outlier = 50
+          </button>
+          <button
+            type="button"
+            className="gn-link-btn"
+            onClick={() => setObs([4, 5, 7])}
+          >
+            Reset (4, 5, 7)
+          </button>
+        </div>
+      </div>
+
+      {/* Editable observations + outlier slider */}
+      <div className="gn-controls-quiet">
+        <div className="gn-inline-inputs" style={{ marginBottom: '0.35rem' }}>
+          <span>Observations:</span>
+          {([0, 1, 2] as const).map((idx) => (
+            <label key={idx} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+              <span className={idx === 2 ? 'gn-red' : 'gn-blue'}>x{idx + 1}=</span>
+              <input
+                type="number"
+                className="gn-num"
+                value={obs[idx]}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (!Number.isNaN(v)) {
+                    setObs((prev) => {
+                      const next = [...prev] as [number, number, number];
+                      next[idx] = Math.max(0, Math.min(80, v));
+                      return next;
+                    });
+                  }
+                }}
+              />
+            </label>
+          ))}
+        </div>
+        <label className="gn-slider-row">
+          <span className="gn-red">Drag x₃</span>
+          <input
+            type="range"
+            min={7}
+            max={50}
+            step={1}
+            value={obs[2]}
+            onChange={(e) => setObs([obs[0], obs[1], Number(e.target.value)])}
+          />
+          <span className="gn-slider-val gn-red">x₃ = {obs[2]}</span>
+        </label>
+      </div>
+
+      {viewMode === '1d' ? (
+        <>
+          {/* Number line showing Mean pulled toward 50 while Median stays put */}
+          <div className="gn-plot-frame" style={{ padding: '0.45rem 0.65rem' }}>
+            <svg viewBox={`0 0 ${NLW} ${NLH}`} role="img" aria-label="Number line comparing Mean (Gaussian MLE) and Median (Laplace MLE)">
+              <line x1={28} y1={42} x2={NLW - 28} y2={42} stroke="var(--border-strong)" strokeWidth="2" />
+              {obs.map((x, i) => (
+                <g key={i}>
+                  <circle cx={sxNL(x)} cy={42} r={i === 2 && x > 10 ? 5.5 : 4.5} fill={i === 2 && x > 10 ? 'var(--gn-red)' : 'var(--gn-blue)'} />
+                  <text x={sxNL(x)} y={60} fontSize="10" fill="var(--text-secondary)" textAnchor="middle" fontFamily="var(--font-mono)">
+                    {x}
+                  </text>
+                </g>
+              ))}
+              {/* Median marker (green) */}
+              <line x1={sxNL(medVal)} y1={14} x2={sxNL(medVal)} y2={42} stroke="var(--gn-green)" strokeWidth="2.4" />
+              <text x={sxNL(medVal)} y={11} fontSize="9.8" fontWeight="700" fill="var(--gn-green)" textAnchor="middle">
+                Median (Laplace) = {medVal.toFixed(1)}
+              </text>
+              {/* Mean marker (red) */}
+              <line x1={sxNL(meanVal)} y1={24} x2={sxNL(meanVal)} y2={42} stroke="var(--gn-red)" strokeWidth="2.4" strokeDasharray="3 2" />
+              <text
+                x={Math.min(NLW - 75, Math.max(75, sxNL(meanVal) + 28))}
+                y={22}
+                fontSize="9.8"
+                fontWeight="700"
+                fill="var(--gn-red)"
+                textAnchor="middle"
+              >
+                Mean (Gaussian) = {meanVal.toFixed(2)}
+              </text>
+            </svg>
+          </div>
+
+          {/* Side-by-side: Noise Densities & Loss Functions */}
+          <div className="gn-plots-grid">
+            <div className="gn-plot-col">
+              <div className="gn-plot-heading">
+                <h2>Noise densities: Gaussian vs. Laplace</h2>
+              </div>
+              <div className="gn-plot-frame">
+                <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Gaussian vs Laplace probability density functions">
+                  {[-3, 0, 3].map((z) => (
+                    <g key={z}>
+                      <line x1={sxZ(z)} y1={padT} x2={sxZ(z)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+                      <text x={sxZ(z)} y={H - 10} fontSize="9.5" fill="var(--text-muted)" textAnchor="middle">{z}</text>
+                    </g>
+                  ))}
+                  <line x1={padL} y1={syD(0)} x2={W - padR} y2={syD(0)} stroke="var(--text-muted)" />
+                  <path d={gaussDensPath} fill="none" stroke="var(--gn-red)" strokeWidth="2.3" strokeDasharray="5 3" />
+                  <path d={lapDensPath} fill="none" stroke="var(--gn-green)" strokeWidth="2.4" />
+                  <text x={W - 18} y={padT + 10} fontSize="9" fill="var(--gn-green)" textAnchor="end" fontWeight="700">
+                    Laplace (heavier tails)
+                  </text>
+                  <text x={W - 18} y={padT + 22} fontSize="9" fill="var(--gn-red)" textAnchor="end" fontWeight="700">
+                    Gaussian (thin tails)
+                  </text>
+                </svg>
+              </div>
+            </div>
+
+            <div className="gn-plot-col">
+              <div className="gn-plot-heading">
+                <h2>Residual penalty: r² vs. |r|</h2>
+              </div>
+              <div className="gn-plot-frame">
+                <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Squared error loss vs absolute error loss">
+                  {[-3, 0, 3].map((r) => (
+                    <g key={r}>
+                      <line x1={sxZ(r)} y1={padT} x2={sxZ(r)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+                      <text x={sxZ(r)} y={H - 10} fontSize="9.5" fill="var(--text-muted)" textAnchor="middle">r={r}</text>
+                    </g>
+                  ))}
+                  <line x1={padL} y1={syLoss(0)} x2={W - padR} y2={syLoss(0)} stroke="var(--text-muted)" />
+                  <path d={sqLossPath} fill="none" stroke="var(--gn-red)" strokeWidth="2.3" strokeDasharray="5 3" />
+                  <path d={absLossPath} fill="none" stroke="var(--gn-green)" strokeWidth="2.4" />
+                  <text x={W - 18} y={padT + 10} fontSize="9" fill="var(--gn-red)" textAnchor="end" fontWeight="700">
+                    r² explodes for outliers!
+                  </text>
+                  <text x={W - 18} y={padT + 22} fontSize="9" fill="var(--gn-green)" textAnchor="end" fontWeight="700">
+                    |r| grows linearly
+                  </text>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        /* 2D Regression Lines view with multiple x values */
+        <div className="gn-plot-frame">
+          <svg viewBox={`0 0 ${RW} ${RH}`} role="img" aria-label="Gaussian MLE (OLS) vs Laplace MLE (L1) regression lines with outlier">
+            {[1, 2, 3, 4].map((gx) => (
+              <g key={gx}>
+                <line x1={sxR(gx)} y1={16} x2={sxR(gx)} y2={RH - 28} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+                <text x={sxR(gx)} y={RH - 10} fontSize="10" fill="var(--text-muted)" textAnchor="middle">x={gx}</text>
+              </g>
+            ))}
+            <line x1={42} y1={RH - 28} x2={RW - 18} y2={RH - 28} stroke="var(--text-muted)" />
+            <line x1={42} y1={16} x2={42} y2={RH - 28} stroke="var(--text-muted)" />
+
+            {/* Gaussian MLE (OLS) */}
+            <line
+              x1={sxR(0.6)}
+              y1={syR(olsFit.w0 + olsFit.w1 * 0.6)}
+              x2={sxR(4.3)}
+              y2={syR(olsFit.w0 + olsFit.w1 * 4.3)}
+              stroke="var(--gn-red)"
+              strokeWidth="2.5"
+              strokeDasharray="6 3"
+            />
+            {/* Laplace MLE (L1) */}
+            <line
+              x1={sxR(0.6)}
+              y1={syR(lapFit.w0 + lapFit.w1 * 0.6)}
+              x2={sxR(4.3)}
+              y2={syR(lapFit.w0 + lapFit.w1 * 4.3)}
+              stroke="var(--gn-green)"
+              strokeWidth="2.6"
+            />
+
+            {regPts.map((pt, i) => (
+              <g key={i}>
+                <circle
+                  cx={sxR(pt.x)}
+                  cy={syR(pt.y)}
+                  r={i === 3 ? 5.5 : 4.2}
+                  fill={i === 3 && pt.y > 10 ? 'var(--gn-red)' : 'var(--gn-blue)'}
+                />
+                <text x={sxR(pt.x) + 7} y={syR(pt.y) - 4} fontSize="9.5" fill="var(--text-secondary)" fontFamily="var(--font-mono)">
+                  ({pt.x}, {pt.y})
+                </text>
+              </g>
+            ))}
+
+            <g transform="translate(52, 22)">
+              <rect x="0" y="0" width="186" height="36" rx="6" fill="var(--surface)" stroke="var(--gn-rule)" />
+              <line x1="8" y1="12" x2="24" y2="12" stroke="var(--gn-red)" strokeWidth="2.3" strokeDasharray="5 2" />
+              <text x="30" y="15" fontSize="9.5" fill="var(--text)">
+                Gaussian MLE (OLS): ŷ={olsFit.w0.toFixed(1)}+{olsFit.w1.toFixed(1)}x
+              </text>
+              <line x1="8" y1="26" x2="24" y2="26" stroke="var(--gn-green)" strokeWidth="2.5" />
+              <text x="30" y="29" fontSize="9.5" fill="var(--text)">
+                Laplace MLE (L1): ŷ={lapFit.w0.toFixed(1)}+{lapFit.w1.toFixed(1)}x
+              </text>
+            </g>
+          </svg>
+        </div>
+      )}
+
       <div className="gn-readout">
-        <span className="gn-red">
-          <strong>Gaussian MLE (OLS):</strong> ŷ = {gauss.w0.toFixed(2)} + {gauss.w1.toFixed(2)}x · σ_ML ={' '}
-          <strong>{gauss.sigma.toFixed(3)}</strong>
+        {viewMode === '1d' ? (
+          <>
+            On [{obs.join(', ')}]: <strong className="gn-red">Gaussian MLE (Mean) = {meanVal.toFixed(2)}</strong>{' '}
+            &nbsp;|&nbsp; <strong className="gn-green">Laplace MLE (Median) = {medVal.toFixed(2)}</strong>.{' '}
+            {obs[2] >= 25
+              ? 'Notice how the outlier yanked the mean massively upward while the median did not budge by a single unit!'
+              : 'Try dragging x₃ all the way to 50 to see the difference immediately.'}
+          </>
+        ) : (
+          <>
+            At x = 4 (outlier y = {obs[2]}): <strong className="gn-red">Gaussian/OLS slope = {olsFit.w1.toFixed(2)}</strong>{' '}
+            vs. <strong className="gn-green">Laplace/L1 slope = {lapFit.w1.toFixed(2)}</strong> (true clean slope = 1.00!).
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SECTION 6 LAB: The Universal 12-Step MLE Exam Procedure
+   Interactive stepper pairing the 12 reusable steps with a complete
+   worked example (Exponential distribution p(x|λ) = λ exp(-λx) on 2, 4, 6)
+   ══════════════════════════════════════════════════════════════════ */
+
+interface ProcedureStep {
+  num: number;
+  title: string;
+  rule: string;
+  workTex: string;
+  workNote: string;
+}
+
+const UNIVERSAL_STEPS: ProcedureStep[] = [
+  {
+    num: 1,
+    title: 'Identify the observed data',
+    rule: 'Write down the given sample values x₁, …, x_N and sample size N.',
+    workTex: 'x_1 = 2,\\; x_2 = 4,\\; x_3 = 6 \\qquad (N = 3)',
+    workNote: 'Suppose we measure 3 independent waiting times (in minutes): 2, 4, and 6.',
+  },
+  {
+    num: 2,
+    title: 'Identify the unknown parameter(s) & domain',
+    rule: 'Name the parameter(s) to estimate and note allowed values (e.g. λ > 0, θ ∈ (0, 1)).',
+    workTex: '\\text{Unknown: } \\lambda > 0 \\quad (\\text{rate parameter})',
+    workNote: 'We are NOT solving for x; x is known. We are solving for λ.',
+  },
+  {
+    num: 3,
+    title: 'Write the probability or density for ONE observation',
+    rule: 'Copy the single-point PMF or PDF given in the problem statement.',
+    workTex: 'p(x_i \\mid \\lambda) = \\lambda \\exp(-\\lambda x_i) = \\lambda e^{-\\lambda x_i}',
+    workNote: 'Even if you have never seen the Exponential density before, just treat it as a formula in λ.',
+  },
+  {
+    num: 4,
+    title: 'Multiply contributions of independent observations',
+    rule: 'By i.i.d. independence, joint likelihood = product over i = 1 to N.',
+    workTex: 'L(\\lambda) = \\prod_{i=1}^{N} p(x_i \\mid \\lambda) = \\prod_{i=1}^{N} \\lambda e^{-\\lambda x_i}',
+    workNote: 'Independence is what lets us turn p(x₁,…,x_N | λ) into a product.',
+  },
+  {
+    num: 5,
+    title: 'Simplify the likelihood',
+    rule: 'Combine repeated factors into powers and products of exponentials into one sum.',
+    workTex: 'L(\\lambda) = \\lambda^N \\exp\\!\\left(-\\lambda \\sum_{i=1}^{N} x_i\\right)',
+    workNote: 'Algebra rules used: λ·λ···λ = λᴺ and eᵃ·eᵇ = eᵃ⁺ᵇ.',
+  },
+  {
+    num: 6,
+    title: 'Take the natural logarithm',
+    rule: 'Use ln(ab) = ln a + ln b, ln(aᵏ) = k ln a, and ln(eᵘ) = u.',
+    workTex: '\\text{LL}(\\lambda) = \\ln L(\\lambda) = N\\ln(\\lambda) - \\lambda \\sum_{i=1}^{N} x_i',
+    workNote: 'The messy product just became a simple two-term sum!',
+  },
+  {
+    num: 7,
+    title: 'Drop terms independent of the parameter',
+    rule: 'Any additive constant without λ has derivative 0 and cannot affect the argmax.',
+    workTex: '\\text{Here both terms contain } \\lambda,\\text{ so keep both!}',
+    workNote: 'If you had + Σ ln(xᵢ) or − (N/2)ln(2π), you could safely ignore them when differentiating.',
+  },
+  {
+    num: 8,
+    title: 'Differentiate with respect to each unknown parameter',
+    rule: 'Apply standard derivative rules: d/dλ [ln λ] = 1/λ and d/dλ [cλ] = c.',
+    workTex: '\\frac{d\\,\\text{LL}(\\lambda)}{d\\lambda} = \\frac{N}{\\lambda} - \\sum_{i=1}^{N} x_i',
+    workNote: 'Remember: Σ xᵢ is just a constant number while differentiating with respect to λ.',
+  },
+  {
+    num: 9,
+    title: 'Set the derivative(s) equal to zero',
+    rule: 'At an interior peak, the slope of LL must be flat (zero).',
+    workTex: '\\frac{N}{\\lambda} - \\sum_{i=1}^{N} x_i = 0',
+    workNote: 'For multiple parameters (θ₁, θ₂, …), set every partial derivative ∂LL/∂θⱼ = 0.',
+  },
+  {
+    num: 10,
+    title: 'Solve for the parameter(s)',
+    rule: 'Isolate the unknown parameter cleanly in closed form.',
+    workTex: '\\frac{N}{\\lambda} = \\sum_{i=1}^{N} x_i \\;\\implies\\; \\hat{\\lambda}_{\\text{ML}} = \\frac{N}{\\sum_{i=1}^{N} x_i} = \\frac{1}{\\bar{x}}',
+    workNote: 'This general formula is the Maximum Likelihood ESTIMATOR (a recipe in terms of data).',
+  },
+  {
+    num: 11,
+    title: 'Check maximum, constraints & boundaries',
+    rule: 'Verify second derivative < 0 (concave peak) and check parameter domain.',
+    workTex: '\\frac{d^2\\,\\text{LL}}{d\\lambda^2} = -\\frac{N}{\\lambda^2} < 0 \\quad (\\text{strict max!}), \\quad \\hat{\\lambda}_{\\text{ML}} > 0 \\;\\checkmark',
+    workNote: 'Always sanity-check: if θ must be in [0,1] or σ > 0, does your answer obey it?',
+  },
+  {
+    num: 12,
+    title: 'Substitute the observed numerical values',
+    rule: 'Plug in your numbers and state the final numerical estimate with units.',
+    workTex: '\\hat{\\lambda}_{\\text{ML}} = \\frac{3}{2 + 4 + 6} = \\frac{3}{12} = 0.25\\text{ per min}',
+    workNote: 'This specific number (0.25) is the Maximum Likelihood ESTIMATE.',
+  },
+];
+
+export function UniversalMleProcedureLab() {
+  const [activeStep, setActiveStep] = useState<number>(0);
+  const cur = UNIVERSAL_STEPS[activeStep];
+
+  return (
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          Reusable 12-Step Exam Algorithm + Live Worked Example (Exponential: x = 2, 4, 6)
         </span>
-        {' · '}
-        <span className="gn-green">
-          <strong>Laplace MLE (L1):</strong> ŷ = {lap.w0.toFixed(2)} + {lap.w1.toFixed(2)}x · b_ML ={' '}
-          <strong>{lap.b.toFixed(3)}</strong>
+        <div className="gn-btn-row">
+          <button
+            type="button"
+            className="gn-link-btn"
+            disabled={activeStep === 0}
+            onClick={() => setActiveStep((s) => Math.max(0, s - 1))}
+          >
+            ← Prev
+          </button>
+          <button
+            type="button"
+            className="gn-link-btn active"
+            disabled={activeStep === UNIVERSAL_STEPS.length - 1}
+            onClick={() => setActiveStep((s) => Math.min(UNIVERSAL_STEPS.length - 1, s + 1))}
+          >
+            Next step →
+          </button>
+          <button type="button" className="gn-link-btn" onClick={() => setActiveStep(0)}>
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <div className="gn-plots-grid" style={{ alignItems: 'start', gap: '1.15rem' }}>
+        {/* Left: Clickable 12-step algorithm checklist */}
+        <ol
+          style={{
+            margin: 0,
+            padding: 0,
+            listStyle: 'none',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.28rem',
+            fontSize: '0.84rem',
+          }}
+        >
+          {UNIVERSAL_STEPS.map((st, idx) => {
+            const isActive = idx === activeStep;
+            const isPast = idx < activeStep;
+            return (
+              <li key={st.num}>
+                <button
+                  type="button"
+                  onClick={() => setActiveStep(idx)}
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '0.35rem 0.55rem',
+                    borderRadius: 7,
+                    border: `1px solid ${isActive ? 'var(--gn-blue)' : 'var(--gn-rule)'}`,
+                    background: isActive
+                      ? 'var(--gn-blue-soft)'
+                      : isPast
+                        ? 'color-mix(in srgb, var(--gn-green) 7%, transparent)'
+                        : 'transparent',
+                    color: isActive ? 'var(--gn-blue)' : 'var(--text)',
+                    fontWeight: isActive ? 700 : 500,
+                    cursor: 'pointer',
+                    fontSize: '0.83rem',
+                  }}
+                >
+                  <span style={{ fontFamily: 'var(--font-mono)', marginRight: '0.45rem', opacity: 0.8 }}>
+                    {st.num < 10 ? `0${st.num}` : st.num}.
+                  </span>
+                  {st.title}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        {/* Right: Active step detail + worked example algebra */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.7rem',
+            padding: '0.95rem 1.05rem',
+            borderRadius: 10,
+            border: '1px solid var(--gn-blue)',
+            background: 'color-mix(in srgb, var(--bg-subtle) 55%, transparent)',
+          }}
+        >
+          <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--gn-blue)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            Step {cur.num} of 12 — {cur.title}
+          </div>
+          <p className="gn-note" style={{ margin: 0 }}>
+            <strong>Rule:</strong> {cur.rule}
+          </p>
+          <div
+            style={{
+              padding: '0.7rem 0.85rem',
+              background: 'var(--surface)',
+              borderRadius: 8,
+              border: '1px solid var(--gn-rule)',
+              overflowX: 'auto',
+            }}
+            className="gn-green"
+          >
+            <MathFormula tex={cur.workTex} display />
+          </div>
+          <p className="gn-note" style={{ margin: 0, fontSize: '0.86rem' }}>
+            <strong>Why:</strong> {cur.workNote}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SECTION 9 LAB: Gaussian MLE for Regression (OLS = Gaussian MLE)
+   + Explicit distinction between Confidence Interval (mean) and
+     Prediction Interval (new observation)
+   ══════════════════════════════════════════════════════════════════ */
+
+const REG_DEMO_PTS = [
+  { x: 1, y: 3.8 },
+  { x: 2, y: 5.4 },
+  { x: 3, y: 6.1 },
+  { x: 4, y: 8.7 },
+];
+
+export function GaussianRegressionMleLab() {
+  const [queryX, setQueryX] = useState<number>(2.5);
+  const [showMeanCi, setShowMeanCi] = useState<boolean>(true);
+  const [showPredPi, setShowPredPi] = useState<boolean>(true);
+
+  const fit = useMemo(() => fitOls1D(REG_DEMO_PTS), []);
+  const n = REG_DEMO_PTS.length;
+
+  // Prediction at queryX
+  const yHat = fit.w0 + fit.w1 * queryX;
+
+  // Standard error of the estimated mean line at x_new:
+  // SE_mean(x) = sigma * sqrt(1/n + (x - xbar)^2 / S_xx)
+  const seMean = fit.sigma * Math.sqrt(1 / n + (queryX - fit.mx) ** 2 / fit.vx);
+  // Prediction interval spread for a single new observation y_new = w^T x + eps:
+  // Lecture Slide 18 simplified plug-in uses sigma_ML; full predictive SE is sigma * sqrt(1 + 1/n + (x-xbar)^2/S_xx).
+  const piHalf = 1.96 * fit.sigma;
+  const ciHalf = 1.96 * seMean;
+
+  const W = 520;
+  const H = 235;
+  const padL = 44;
+  const padR = 18;
+  const padT = 16;
+  const padB = 30;
+  const xMin = 0.5;
+  const xMax = 4.6;
+  const yMin = 1.0;
+  const yMax = 11.5;
+
+  const sx = (x: number) => padL + ((x - xMin) / (xMax - xMin)) * (W - padL - padR);
+  const sy = (y: number) => padT + ((yMax - y) / (yMax - yMin)) * (H - padT - padB);
+
+  // Build CI and PI band polygons
+  const bandPolys = useMemo(() => {
+    const xs = Array.from({ length: 40 }, (_, i) => xMin + ((xMax - xMin) * i) / 39);
+    const piUpper = xs.map((x) => `${sx(x).toFixed(1)},${sy(fit.w0 + fit.w1 * x + 1.96 * fit.sigma).toFixed(1)}`);
+    const piLower = [...xs].reverse().map((x) => `${sx(x).toFixed(1)},${sy(fit.w0 + fit.w1 * x - 1.96 * fit.sigma).toFixed(1)}`);
+
+    const ciUpper = xs.map((x) => {
+      const sem = fit.sigma * Math.sqrt(1 / n + (x - fit.mx) ** 2 / fit.vx);
+      return `${sx(x).toFixed(1)},${sy(fit.w0 + fit.w1 * x + 1.96 * sem).toFixed(1)}`;
+    });
+    const ciLower = [...xs].reverse().map((x) => {
+      const sem = fit.sigma * Math.sqrt(1 / n + (x - fit.mx) ** 2 / fit.vx);
+      return `${sx(x).toFixed(1)},${sy(fit.w0 + fit.w1 * x - 1.96 * sem).toFixed(1)}`;
+    });
+
+    return {
+      pi: [...piUpper, ...piLower].join(' '),
+      ci: [...ciUpper, ...ciLower].join(' '),
+    };
+  }, [fit, n]);
+
+  return (
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          Interactive · Gaussian MLE Regression: Confidence Interval (mean) vs. Prediction Interval (new y)
         </span>
+        <div className="gn-btn-row">
+          <button
+            type="button"
+            className={`gn-link-btn ${showPredPi ? 'active' : ''}`}
+            onClick={() => setShowPredPi((v) => !v)}
+          >
+            {showPredPi ? 'Hide' : 'Show'} Prediction Interval
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${showMeanCi ? 'active' : ''}`}
+            onClick={() => setShowMeanCi((v) => !v)}
+          >
+            {showMeanCi ? 'Hide' : 'Show'} Mean Confidence Interval
+          </button>
+          <button
+            type="button"
+            className="gn-link-btn"
+            onClick={() => {
+              setQueryX(2.5);
+              setShowMeanCi(true);
+              setShowPredPi(true);
+            }}
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <div className="gn-plot-frame">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Confidence interval for mean vs prediction interval for new observation">
+          <defs>
+            <clipPath id="ch9-ci-pi-clip">
+              <rect x={padL} y={padT} width={W - padL - padR} height={H - padT - padB} />
+            </clipPath>
+          </defs>
+          {[1, 2, 3, 4].map((gx) => (
+            <g key={gx}>
+              <line x1={sx(gx)} y1={padT} x2={sx(gx)} y2={H - padB} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+              <text x={sx(gx)} y={H - 10} fontSize="10" fill="var(--text-muted)" textAnchor="middle">x={gx}</text>
+            </g>
+          ))}
+          {[2, 4, 6, 8, 10].map((gy) => (
+            <g key={gy}>
+              <line x1={padL} y1={sy(gy)} x2={W - padR} y2={sy(gy)} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+              <text x={padL - 7} y={sy(gy) + 3.5} fontSize="9.5" fill="var(--text-muted)" textAnchor="end">{gy}</text>
+            </g>
+          ))}
+          <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="var(--text-muted)" />
+          <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="var(--text-muted)" />
+
+          <g clipPath="url(#ch9-ci-pi-clip)">
+            {/* Wider band: Prediction interval for a new noisy observation y_new */}
+            {showPredPi && (
+              <polygon points={bandPolys.pi} fill="var(--gn-red)" fillOpacity="0.11" stroke="var(--gn-red)" strokeOpacity="0.35" strokeDasharray="4 3" />
+            )}
+            {/* Narrower band: Confidence interval for the estimated mean line */}
+            {showMeanCi && (
+              <polygon points={bandPolys.ci} fill="var(--gn-blue)" fillOpacity="0.18" stroke="var(--gn-blue)" strokeOpacity="0.5" />
+            )}
+
+            {/* Fitted line */}
+            <line
+              x1={sx(xMin)}
+              y1={sy(fit.w0 + fit.w1 * xMin)}
+              x2={sx(xMax)}
+              y2={sy(fit.w0 + fit.w1 * xMax)}
+              stroke="var(--gn-green)"
+              strokeWidth="2.6"
+            />
+
+            {/* Query vertical bar */}
+            <line x1={sx(queryX)} y1={padT} x2={sx(queryX)} y2={H - padB} stroke="var(--gn-green)" strokeDasharray="3 3" strokeOpacity="0.55" />
+            {showPredPi && (
+              <line x1={sx(queryX)} y1={sy(yHat + piHalf)} x2={sx(queryX)} y2={sy(yHat - piHalf)} stroke="var(--gn-red)" strokeWidth="2.4" />
+            )}
+            {showMeanCi && (
+              <line x1={sx(queryX)} y1={sy(yHat + ciHalf)} x2={sx(queryX)} y2={sy(yHat - ciHalf)} stroke="var(--gn-blue)" strokeWidth="4.2" />
+            )}
+            <circle cx={sx(queryX)} cy={sy(yHat)} r="5.5" fill="var(--gn-green)" stroke="var(--surface)" strokeWidth="1.8" />
+
+            {/* Training observations */}
+            {REG_DEMO_PTS.map((pt, i) => (
+              <circle key={i} cx={sx(pt.x)} cy={sy(pt.y)} r="4.5" fill="var(--gn-blue)" />
+            ))}
+          </g>
+        </svg>
+      </div>
+
+      <div className="gn-controls-quiet">
+        <label className="gn-slider-row">
+          <span>New input x_new</span>
+          <input
+            type="range"
+            min={0.8}
+            max={4.3}
+            step={0.1}
+            value={queryX}
+            onChange={(e) => setQueryX(Number(e.target.value))}
+          />
+          <span className="gn-slider-val">x_new = {queryX.toFixed(1)}</span>
+        </label>
+      </div>
+
+      <div className="gn-readout" style={{ lineHeight: 1.65 }}>
+        <div>
+          <strong>Fitted line (OLS = Gaussian MLE):</strong>{' '}
+          <span className="gn-green">ŷ = {fit.w0.toFixed(2)} + {fit.w1.toFixed(2)}x</span> · Noise MLE (÷ N = {n}):{' '}
+          <strong>σ̂²_ML = {fit.sigma2.toFixed(3)}</strong> (σ̂_ML = {fit.sigma.toFixed(3)})
+        </div>
+        <div>
+          At x_new = {queryX.toFixed(1)}: Point prediction <strong className="gn-green">ŷ = {yHat.toFixed(2)}</strong>
+        </div>
+        <div>
+          <span className="gn-blue"><strong>Narrower blue bar (Confidence Interval for mean):</strong></span>{' '}
+          {yHat.toFixed(2)} ± {ciHalf.toFixed(2)} — uncertainty in where the <em>average line</em> sits (shrinks to 0 as N → ∞).
+        </div>
+        <div>
+          <span className="gn-red"><strong>Wider red bar (Prediction Interval for new y_new):</strong></span>{' '}
+          {yHat.toFixed(2)} ± {piHalf.toFixed(2)} (via <MathFormula tex="\hat{y} \pm 1.96\,\hat{\sigma}_{\text{ML}}" />) — where an individual noisy new observation falls (<strong>never</strong> shrinks below noise σ!).
+        </div>
       </div>
     </div>
   );

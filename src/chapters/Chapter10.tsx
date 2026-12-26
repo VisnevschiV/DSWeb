@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { QuizSection, type QuizQuestion } from '../components/ExamTools';
 import { MathFormula } from '../components/Math';
 import {
@@ -89,6 +90,150 @@ const CH10_QUIZ: QuizQuestion[] = [
       'Slides 19–20: Gaussian NLL expands to wᵀ(XᵀX)w − 2yᵀXw + const with PSD matrix XᵀX (unconstrained convex QP). LASSO adds λΣ|wᵢ| to that quadratic loss, so it can be rephrased as a QP (or solved iteratively).',
   },
 ];
+
+const LINF_PTS = [
+  { x: 1, y: 2.0 },
+  { x: 2, y: 4.5 },
+  { x: 3, y: 3.5 },
+  { x: 4, y: 6.0 },
+];
+
+function L1VsLinfLpVisual() {
+  const [slope, setSlope] = useState(1.1);
+  const [intercept, setIntercept] = useState(1.2);
+  const [mode, setMode] = useState<'l1' | 'linf'>('linf');
+
+  const res = LINF_PTS.map((p) => Math.abs(intercept + slope * p.x - p.y));
+  const l1Sum = res.reduce((a, b) => a + b, 0);
+  const lInfMax = Math.max(...res);
+
+  const W = 480;
+  const H = 200;
+  const sx = (x: number) => 42 + ((x - 0.5) / 4.0) * (W - 60);
+  const sy = (y: number) => 16 + ((7.5 - y) / 7.0) * (H - 42);
+
+  return (
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">
+          RS1 Exercise 3(c) Visual: Why <MathFormula tex="L_1" /> uses N separate <MathFormula tex="\zeta_i" /> while <MathFormula tex="L_\infty" /> uses ONE shared <MathFormula tex="\zeta" />
+        </span>
+        <div className="gn-btn-row">
+          <button
+            type="button"
+            className={`gn-link-btn ${mode === 'linf' ? 'active' : ''}`}
+            onClick={() => setMode('linf')}
+          >
+            L∞ Max (ONE shared ζ)
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${mode === 'l1' ? 'active' : ''}`}
+            onClick={() => setMode('l1')}
+          >
+            L1 Sum (N individual ζᵢ)
+          </button>
+          <button
+            type="button"
+            className="gn-link-btn"
+            onClick={() => {
+              setSlope(1.1);
+              setIntercept(1.2);
+            }}
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <div className="gn-plot-frame">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Comparing L1 individual slack bounds vs L-infinity single shared bound tube">
+          {[1, 2, 3, 4].map((gx) => (
+            <g key={gx}>
+              <line x1={sx(gx)} y1={16} x2={sx(gx)} y2={H - 26} stroke="var(--gn-rule)" strokeDasharray="3 4" />
+              <text x={sx(gx)} y={H - 10} fontSize="9.5" fill="var(--text-muted)" textAnchor="middle">x={gx}</text>
+            </g>
+          ))}
+          <line x1={42} y1={H - 26} x2={W - 18} y2={H - 26} stroke="var(--text-muted)" />
+          <line x1={42} y1={16} x2={42} y2={H - 26} stroke="var(--text-muted)" />
+
+          {/* In L-infinity mode, draw the SINGLE shared corridor ±ζ around the line! */}
+          {mode === 'linf' && (
+            <polygon
+              points={`${sx(0.6)},${sy(intercept + slope * 0.6 + lInfMax)} ${sx(4.4)},${sy(intercept + slope * 4.4 + lInfMax)} ${sx(4.4)},${sy(intercept + slope * 4.4 - lInfMax)} ${sx(0.6)},${sy(intercept + slope * 0.6 - lInfMax)}`}
+              fill="var(--gn-green)"
+              fillOpacity={0.13}
+              stroke="var(--gn-green)"
+              strokeDasharray="4 3"
+              strokeWidth={1.4}
+            />
+          )}
+
+          {/* Fitted line */}
+          <line
+            x1={sx(0.6)}
+            y1={sy(intercept + slope * 0.6)}
+            x2={sx(4.4)}
+            y2={sy(intercept + slope * 4.4)}
+            stroke="var(--gn-green)"
+            strokeWidth={2.4}
+          />
+
+          {/* Data points & individual vertical bars */}
+          {LINF_PTS.map((p, i) => {
+            const pred = intercept + slope * p.x;
+            const isWorst = Math.abs(res[i] - lInfMax) < 1e-6;
+            return (
+              <g key={i}>
+                <line
+                  x1={sx(p.x)}
+                  y1={sy(p.y)}
+                  x2={sx(p.x)}
+                  y2={sy(pred)}
+                  stroke={mode === 'linf' && isWorst ? 'var(--gn-red)' : 'var(--gn-blue)'}
+                  strokeWidth={mode === 'linf' && isWorst ? 3 : 2}
+                />
+                <circle cx={sx(p.x)} cy={sy(p.y)} r={4.5} fill={mode === 'linf' && isWorst ? 'var(--gn-red)' : 'var(--gn-blue)'} />
+                <text x={sx(p.x) + 7} y={sy((p.y + pred) / 2)} fontSize="9.2" fontFamily="var(--font-mono)" fill={mode === 'linf' && isWorst ? 'var(--gn-red)' : 'var(--text-secondary)'}>
+                  {mode === 'l1' ? `ζ${i + 1}=${res[i].toFixed(2)}` : isWorst ? `MAX ζ=${res[i].toFixed(2)}` : `${res[i].toFixed(2)}≤ζ`}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      <div className="gn-controls-quiet">
+        <label className="gn-slider-row">
+          <span>Slope w₁</span>
+          <input type="range" min={0.4} max={2.0} step={0.05} value={slope} onChange={(e) => setSlope(Number(e.target.value))} />
+          <span className="gn-slider-val">w₁ = {slope.toFixed(2)}</span>
+        </label>
+        <label className="gn-slider-row">
+          <span>Bias w₀</span>
+          <input type="range" min={0.0} max={2.5} step={0.05} value={intercept} onChange={(e) => setIntercept(Number(e.target.value))} />
+          <span className="gn-slider-val">w₀ = {intercept.toFixed(2)}</span>
+        </label>
+      </div>
+
+      <div className="gn-readout" style={{ fontFamily: 'inherit', fontSize: '0.84rem', lineHeight: 1.55 }}>
+        {mode === 'linf' ? (
+          <>
+            <strong className="gn-green">L∞ Minimax LP (RS1 Ex. 3c):</strong> Minimise <strong>ONE shared corridor half-width ζ = {lInfMax.toFixed(2)}</strong>{' '}
+            so EVERY point sits inside the green tube <MathFormula tex="\mathbf{w}^\top\mathbf{x}_i - y_i \le \zeta" /> and{' '}
+            <MathFormula tex="y_i - \mathbf{w}^\top\mathbf{x}_i \le \zeta" />. Only <strong>D + 1</strong> variables!
+          </>
+        ) : (
+          <>
+            <strong className="gn-blue">L1 Sum LP:</strong> Each point gets its own vertical bar <MathFormula tex="\zeta_i" />,
+            and the LP minimises their total length <MathFormula tex="\sum \zeta_i = " /> <strong>{l1Sum.toFixed(2)}</strong>. Needs{' '}
+            <strong>D + N</strong> variables!
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function Chapter10() {
   return (
@@ -369,6 +514,21 @@ export function Chapter10() {
             </div>
 
             <AbsoluteLossToLpLab />
+
+            <p className="gn-note" style={{ marginTop: '0.4rem' }}>
+              <strong>Revision Sheet 1, Exercise 3(c) — Minimax <MathFormula tex="L_\infty" /> Loss as LP:</strong>{' '}
+              To minimise the <em>maximum</em> absolute error{' '}
+              <MathFormula tex="L_\infty(\mathbf{w}) = \max_{i\in[N]} |\mathbf{x}_i^\top\mathbf{w} - y_i|" />,
+              replace the <MathFormula tex="N" /> individual variables with <strong>one single shared ceiling <MathFormula tex="\zeta" /></strong>:
+            </p>
+            <div className="gn-math-lg gn-blue">
+              <MathFormula
+                tex="\min_{\mathbf{w},\,\zeta}\; \zeta \qquad \text{s.t.}\quad \mathbf{w}^\top\mathbf{x}_i - y_i \le \zeta \;\;\text{and}\;\; y_i - \mathbf{w}^\top\mathbf{x}_i \le \zeta \quad \forall i\in[N]"
+                display
+              />
+            </div>
+
+            <L1VsLinfLpVisual />
 
             <details className="gn-details">
               <summary>Equivalence proof: L* = P* (Slide 17)</summary>
