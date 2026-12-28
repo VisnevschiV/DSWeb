@@ -95,6 +95,50 @@ export function Chapter09() {
       </header>
 
       {/* ═══════════════════════════════════════════════════════════
+          0. 3-SECOND VISUAL SCAN TABLE (GAUSSIAN VS LAPLACE + PROB VS LIKELIHOOD)
+          ═══════════════════════════════════════════════════════════ */}
+      {(showLearn || showRevise) && (
+        <div style={{ marginBottom: '1.1rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div className="gn-readout" style={{ fontFamily: 'inherit', borderLeft: '4px solid var(--gn-green)', padding: '0.7rem 0.9rem', fontSize: '0.92rem', lineHeight: 1.6 }}>
+            <strong className="gn-green">Discrete MLE shortcut (Plain English):</strong>{' '}
+            Whenever a table counts <strong>a</strong> hits and <strong>b</strong> misses (<MathFormula tex="\theta^a(1-\theta)^b" />),
+            the best guess is always:{' '}
+            <strong className="gn-blue">Probability (<MathFormula tex="\hat{\theta}" />) = Hits (a) ÷ Total (a + b)</strong>!
+          </div>
+
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', lineHeight: 1.48, background: 'var(--surface)', border: '1px solid var(--gn-rule)' }}>
+              <thead>
+                <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                  <th style={{ padding: '0.45rem 0.55rem' }}>Noise model</th>
+                  <th style={{ padding: '0.45rem 0.55rem' }}>Turns into Loss</th>
+                  <th style={{ padding: '0.45rem 0.55rem' }}>Best 1-number guess</th>
+                  <th style={{ padding: '0.45rem 0.55rem' }}>Regression solver</th>
+                  <th style={{ padding: '0.45rem 0.55rem' }}>Outlier reaction</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                  <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-blue">Gaussian (Bell curve)</td>
+                  <td style={{ padding: '0.45rem 0.55rem' }}>Squared error <MathFormula tex="\sum (y_i - \hat{y}_i)^2" /></td>
+                  <td style={{ padding: '0.45rem 0.55rem' }}><strong>Mean</strong> (e.g. 4,5,7 → <strong>5.33</strong>)</td>
+                  <td style={{ padding: '0.45rem 0.55rem' }}>Plain OLS (Normal equations)</td>
+                  <td style={{ padding: '0.45rem 0.55rem' }} className="gn-red">Pulled hard by outliers!</td>
+                </tr>
+                <tr>
+                  <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-green">Laplace (Pointy tent)</td>
+                  <td style={{ padding: '0.45rem 0.55rem' }}>Absolute error <MathFormula tex="\sum |y_i - \hat{y}_i|" /></td>
+                  <td style={{ padding: '0.45rem 0.55rem' }}><strong>Median</strong> (e.g. 4,5,7 → <strong>5</strong>)</td>
+                  <td style={{ padding: '0.45rem 0.55rem' }}>Linear Program (Ch. 10)</td>
+                  <td style={{ padding: '0.45rem 0.55rem' }} className="gn-green">Ignores wild outliers!</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════════
           1. WHAT PROBLEM ARE WE SOLVING?
           ═══════════════════════════════════════════════════════════ */}
       {(showLearn || showRevise) && (

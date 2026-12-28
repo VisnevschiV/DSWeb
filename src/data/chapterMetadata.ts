@@ -51,7 +51,15 @@ export interface GuidedExerciseSpec {
   variants?: GuidedExerciseVariant[];
 }
 
+export interface JargonEntry {
+  term: string;
+  plain: string;
+}
+
 export interface ChapterPedagogy {
+  plainSummary?: string;
+  storySteps?: string[];
+  jargonDecoder?: JargonEntry[];
   teaches: string;
   whyNeed: string;
   dependsOn: string;
@@ -79,11 +87,24 @@ export interface ChapterPedagogy {
 
 export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   1: {
+    plainSummary: 'What Machine Learning actually is, the main types of problems (predicting a number vs. picking a category vs. finding groups), and the simplest building block of AI: one single neuron (the Perceptron).',
+    storySteps: [
+      'See the map of ML: Regression (numbers) vs. Classification (labels) vs. Unsupervised (no labels).',
+      'Learn how a Perceptron works: multiply inputs by weights, add a bias, check if ≥ 0.',
+      'Build AND, OR, NOT logic gates with weights — and see why a single straight line can’t solve XOR.',
+      'See how stacking two layers fixes XOR (the birth of neural networks).',
+    ],
+    jargonDecoder: [
+      { term: 'Supervised learning', plain: 'Training with an answer key (you have both inputs x and correct answers y).' },
+      { term: 'Perceptron', plain: 'A tiny decision rule: add up weighted inputs; if total ≥ 0 say +1, else −1.' },
+      { term: 'Linearly separable', plain: 'You can draw ONE straight line separating the +1 dots from the −1 dots.' },
+      { term: 'Bias (w₀)', plain: 'A shift knob that moves the threshold up or down so the line doesn’t have to pass through (0,0).' },
+    ],
     teaches: 'The ML landscape (supervised vs. unsupervised), Breiman’s Two Cultures, and Rosenblatt’s Perceptron logic gates (AND/OR/NOT/XOR).',
-    whyNeed: 'Sets the mental map for every model in the course and builds the single-neuron foundation behind SVMs and Neural Networks.',
+    whyNeed: 'Gives you the big map of the whole course and sets up how Perceptrons turn into SVMs and Neural Networks.',
     dependsOn: 'Basic arithmetic & 2D lines',
     appearsLater: 'SVMs (Ch. 15) & Neural Networks (Ch. 16)',
-    concretePreview: 'AND gate with w₀ = −2, w₁ = 1, w₂ = 1 outputs +1 only when x₁ = x₂ = 1.',
+    concretePreview: 'An AND gate with w₀ = −2, w₁ = 1, w₂ = 1 adds −2 + x₁ + x₂, which only reaches 0 when BOTH inputs are 1.',
     pipelineStages: ['Data', 'Model', 'Prediction'],
     workedExample: {
       title: 'Design a Perceptron for the AND gate (Ex. Sheet 2.1a)',
@@ -144,11 +165,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   2: {
+    plainSummary: 'The math toolbox you actually use in this course — nothing extra. Measuring distances between points, flipping 2×2 matrices, finding where curves bottom out, and updating probabilities when new evidence arrives.',
+    storySteps: [
+      'Vectors & Distances: how computers measure “how far apart” two data points are (L1, L2, Cosine).',
+      'Matrices & Eigenvalues: how to check if a matrix can be inverted and if a shape bends upward like a bowl.',
+      'Gradients & Hessians: slopes in 2D+ so we know which direction goes downhill.',
+      'Probability & Bayes: flipping P(test + | sick) into P(sick | test +).',
+    ],
+    jargonDecoder: [
+      { term: 'L2 vs. Squared L2', plain: 'Normal straight-line distance vs. skipping the square root (faster to compute, same nearest neighbour!).' },
+      { term: 'Positive Definite (PD)', plain: 'Every eigenvalue > 0 → the matrix is invertible and the surface is a clean upward bowl.' },
+      { term: 'Gradient (∇f)', plain: 'A vector of slopes pointing straight UPHILL; flip the sign (−∇f) to walk downhill.' },
+      { term: 'Hessian (H)', plain: 'A table of second derivatives telling you the curvature (bowl, hill, or saddle).' },
+    ],
     teaches: 'Linear algebra (norms, distances, 2×2 inverse, eigenvalues, PSD), matrix calculus, Lagrange multipliers, and probability/Bayes.',
-    whyNeed: 'Every single formula from Ch. 3 to Ch. 18 is built out of these exact operations — mastering them removes 80% of exam algebra friction.',
+    whyNeed: 'Almost every exam calculation in Ch. 3–18 uses these exact moves — knowing them by heart makes the rest of the course feel way lighter.',
     dependsOn: 'High-school algebra & 1D derivatives',
     appearsLater: 'All chapters 3–18 (especially Ch. 3, 9, 10, 11, 12, 18)',
-    concretePreview: 'On unit vectors, squared ℓ₂ distance equals 2 × cosine distance; H = [[2,−1],[−1,2]] has λ = 1, 3 > 0 ⇒ PD.',
+    concretePreview: 'After normalising vectors to length 1, squared L2 distance is literally 2 × Cosine distance.',
     pipelineStages: ['Data', 'Model', 'Loss', 'Optimisation'],
     workedExample: {
       title: 'Classify critical point via Hessian eigenvalues (RS1 Ex. 3a–b)',
@@ -222,11 +256,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   3: {
+    plainSummary: 'You have data points (x, y) and want to draw the best straight line through them to predict new y values. We measure how bad a line is using the squared gaps (residuals) and solve one formula to get the best weights.',
+    storySteps: [
+      'Draw a line ŷ = w₀ + w₁x and look at the red vertical gaps (errors) to the real points.',
+      'Square those gaps and average them to get one score (MSE / half-MSE) to minimise.',
+      'Find the best weights w directly using the Normal Equations (or iteratively via training).',
+      'Watch out for the one-hot dummy trap (don’t include all K categories + a bias column of 1s!).',
+    ],
+    jargonDecoder: [
+      { term: 'Residual (ŷᵢ − yᵢ)', plain: 'How far off our line’s guess is from the real value (the red vertical line).' },
+      { term: 'Design matrix (X)', plain: 'Your data table with an extra column of all 1s glued to the left so the intercept w₀ fits cleanly.' },
+      { term: 'Normal equations', plain: 'The shortcut formula (XᵀX)w = Xᵀy that jumps straight to the best weights in one shot.' },
+      { term: 'Half-MSE', plain: 'Regular MSE divided by 2 just so the “2” cancels out nicely when you take the derivative.' },
+    ],
     teaches: 'Linear regression model, bias column & dummy-variable rank trap, normal equations, SSE/MSE/half-MSE, Huber loss, and k-NN complexity.',
-    whyNeed: 'Linear regression is the backbone of supervised ML — basis expansion, Ridge, LASSO, and Gaussian MLE all build directly on it.',
+    whyNeed: 'Almost everything in the first half of the course (curves, Ridge, LASSO, Gaussian MLE) is just Linear Regression with a twist.',
     dependsOn: 'Matrix transpose, inverse & gradients (Ch. 2)',
     appearsLater: 'Basis Expansion (Ch. 4), Regularisation (Ch. 6), Gaussian MLE (Ch. 9)',
-    concretePreview: 'Three points (1,2), (2,4), (3,5) → normal equation gives ŷ = 0.67 + 1.5x with exact closed-form weights.',
+    concretePreview: 'Plug 3 points (1,2), (2,4), (3,5) into (XᵀX)w = Xᵀy and out pops the exact best line ŷ = 0.67 + 1.5x.',
     pipelineStages: ['Data', 'Model', 'Prediction', 'Loss', 'Optimisation'],
     formulaExplorer: {
       title: 'Normal Equations — Click every piece to see dimensions & values',
@@ -314,11 +361,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   4: {
+    plainSummary: 'Plain linear regression can only draw straight lines. To fit curved data without throwing away our linear regression formula, we just add extra calculated columns to our table (like x² or “how close is this point to a landmark?”).',
+    storySteps: [
+      'Polynomial Basis Expansion: add power columns (x², x³) to your table so straight-line math draws curves.',
+      'See the catch: in many dimensions, power columns explode in count (curse of dimensionality).',
+      'Kernels: instead of powers, add “similarity to landmark” columns — and learn the Kernel Trick shortcut.',
+      'RBF Kernel: smooth bell-curve bumps controlled by one width knob γ (small γ = too flat, big γ = spiky).',
+    ],
+    jargonDecoder: [
+      { term: 'Basis expansion', plain: 'Making extra calculated columns (like x², x³) from your existing x column before running linear regression.' },
+      { term: 'Kernel κ(x′, x)', plain: 'A fast similarity score between two points — acts like a giant dot product without building the giant table.' },
+      { term: 'RBF kernel', plain: 'A smooth bump score exp(−γ‖x − c‖²): close to 1 when x is near centre c, drops toward 0 when far away.' },
+      { term: 'γ (gamma)', plain: 'The sharpness knob on RBF bumps. BIG γ = skinny spiky needles (overfits). SMALL γ = wide flat hill (underfits).' },
+    ],
     teaches: 'Polynomial basis expansion, why curved fits are still linear in weights w, O(D^p) feature explosion, polynomial & RBF kernels, and choosing centres & width γ.',
-    whyNeed: 'Lets linear models fit curves without losing convex normal equations — and explains how kernels work in SVMs (Ch. 15).',
+    whyNeed: 'Shows how linear models bend to fit real curved data — and you’ll reuse the exact same RBF & Polynomial kernels in SVMs (Ch. 15).',
     dependsOn: 'Design matrix X & normal equations (Ch. 3)',
     appearsLater: 'Overfitting (Ch. 5), Regularisation (Ch. 6), Kernel SVMs (Ch. 15)',
-    concretePreview: 'Adding one RBF column exp(−0.5‖x − (2,2)‖²) in RS1 Ex. 1(c) cuts house-price MSE from 35.45 to 4.34!',
+    concretePreview: 'Adding just ONE RBF distance-to-city-centre column drops house-price error from 35.45 down to 4.34!',
     pipelineStages: ['Features', 'Model', 'Prediction'],
     workedExample: {
       title: 'Compute an explicit RBF feature value (RS1 Ex. 1c)',
@@ -379,11 +439,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   5: {
+    plainSummary: 'Getting 0 error on your training data is useless if your model bombs on new exam/test data. This chapter shows how to spot whether your model is too simple (underfitting) or memorising noise (overfitting), and what actually fixes each one.',
+    storySteps: [
+      'Understand the two ways models fail: High Bias (too simple) vs. High Variance (too wiggly / memorises noise).',
+      'See how training on slightly different samples affects a straight line vs. a wiggly curve.',
+      'Read Learning Curves (Train vs. Test error as data grows) like a doctor’s X-ray.',
+      'Know the exact cure: more data helps Overfitting, NEVER fixes Underfitting!',
+    ],
+    jargonDecoder: [
+      { term: 'Generalisation', plain: 'How well your model performs on brand-new data it has NEVER seen during training.' },
+      { term: 'High Bias (Underfitting)', plain: 'Model is too simple — misses the real pattern, so BOTH train and test errors stay bad.' },
+      { term: 'High Variance (Overfitting)', plain: 'Model memorises random noise — tiny train error, terrible test error.' },
+      { term: 'Learning curve', plain: 'A plot of Train Error vs. Test Error as you feed in more training examples.' },
+    ],
     teaches: 'Generalisation vs. training error, Bias–Variance decomposition, No Free Lunch, diagnosing learning curves, and combating high variance.',
-    whyNeed: 'Before fixing a bad model (more data vs. regularisation vs. more features), you MUST diagnose whether it has High Bias or High Variance.',
+    whyNeed: 'Classic exam questions show you a learning curve or train/test error pair and ask: “Is it bias or variance, and what should we do next?”',
     dependsOn: 'MSE & Polynomial/RBF complexity (Ch. 3–4)',
     appearsLater: 'Regularisation (Ch. 6), Validation (Ch. 7), Feature Selection (Ch. 8)',
-    concretePreview: 'Low train error + huge test error = High Variance (overfitting); both errors high & flat = High Bias (underfitting).',
+    concretePreview: 'Tiny train error + big test error = Overfitting (get more data or regularise). Both errors huge = Underfitting (need a richer model).',
     pipelineStages: ['Evaluation', 'Generalisation'],
     decisionTable: [
       { ifYouSee: 'Low training error, high validation/test error', doThis: 'Diagnose OVERFITTING (High Variance) → add more data, regularise (Ridge/LASSO), drop features, or lower degree/γ.', watchOut: 'Adding MORE features or higher polynomial degree makes overfitting WORSE!' },
@@ -420,11 +493,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   6: {
+    plainSummary: 'When linear regression overfits, its weights grow wildly huge to chase noise. Ridge and LASSO fix this by putting a “tax” on big weights — keeping the exact same straight-line formula, just stopping the weights from going crazy.',
+    storySteps: [
+      'The problem: plain linear regression lets weights grow huge on noisy features.',
+      'Prep step FIRST: standardise your feature columns so the tax treats every column fairly (never tax the bias w₀!).',
+      'Ridge (L2 tax): shrinks all weights smoothly near zero — and always has an easy closed-form formula.',
+      'LASSO (L1 tax): shrinks useless noise weights all the way to EXACT zero (automatic feature cleanup!).',
+    ],
+    jargonDecoder: [
+      { term: 'Regularisation', plain: 'Adding a penalty (tax) for having large weights so the model stays simple and stops chasing noise.' },
+      { term: 'λ (lambda)', plain: 'How strict the weight tax is. λ = 0 is plain linear regression; huge λ squashes all weights to 0.' },
+      { term: 'Standardisation', plain: 'Rescaling each feature column to mean 0 and std 1 so kilometres vs. millimetres don’t distort the tax.' },
+      { term: 'Sparse (LASSO)', plain: 'Lots of weights become literally 0, automatically deleting useless columns.' },
+    ],
     teaches: 'Why standardisation is mandatory before penalising weights, Ridge (ℓ₂) closed form & dual trick, LASSO (ℓ₁) exact-zero sparsity, and geometric circle vs. diamond.',
-    whyNeed: 'Directly prevents overfitting and rescues singular XᵀX matrices when features are correlated or D > N.',
+    whyNeed: 'Directly prevents overfitting, makes singular matrices invertible, and Dual Ridge is an 11-mark exam derivation on Revision Sheet 2!',
     dependsOn: 'Normal equations (Ch. 3) & Variance (Ch. 5)',
     appearsLater: 'Validation tuning λ (Ch. 7), Convex QP/PGD (Ch. 10–11), SVM C (Ch. 15)',
-    concretePreview: 'Adding +λI guarantees (XᵀX + λI) is invertible; LASSO’s pointy ℓ₁ diamond zeroes out irrelevant noise features.',
+    concretePreview: 'Ridge adds +λI so the matrix is always invertible; LASSO’s pointy diamond corners knock noise weights cleanly to 0.',
     pipelineStages: ['Model', 'Loss', 'Generalisation'],
     workedExample: {
       title: 'Prove the Dual Ridge identity (RS2 Ex. 4b(ii))',
@@ -475,11 +561,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   7: {
+    plainSummary: 'Models have settings you must pick yourself (like λ in Ridge, γ in RBF, or polynomial degree). You can’t pick them using training error (it always cheats and overfits) or the test set (that ruins your exam!). So you carve out a Validation set — or rotate slices with K-Fold Cross-Validation.',
+    storySteps: [
+      'Split your data cleanly: Train (learns weights w), Validation (picks settings like λ), Test (locked in a vault until the very end!).',
+      'Read the U-shaped validation curve and pick the setting at the bottom of the U.',
+      'Use K-Fold Cross-Validation so every data point gets a turn in validation (no unlucky splits).',
+      'Count how many total trainings Grid Search + K-Fold takes (and don’t forget the final retrain on 100% of Train+Val!).',
+    ],
+    jargonDecoder: [
+      { term: 'Parameter vs. Hyperparameter', plain: 'Parameters (weights w) are learned automatically; Hyperparameters (λ, γ, degree) are knobs YOU choose.' },
+      { term: 'Validation set', plain: 'A practice exam slice used to compare knob settings without peeking at the final Test set.' },
+      { term: 'K-Fold CV', plain: 'Cut data into K slices; validate on each slice once while training on the other K−1, then average the K errors.' },
+      { term: 'LOOCV', plain: 'Extreme K-Fold where K = N (validate on just 1 point at a time — super thorough, super slow).' },
+    ],
     teaches: 'Train/Validation/Test separation, U-shaped validation curves, K-fold Cross-Validation & LOOCV, Grid Search, and validation-set overfitting (Kaggle trap).',
-    whyNeed: 'Tells you how to choose hyperparameters (λ, γ, degree p, k) honestly without leaking test data.',
+    whyNeed: 'You’ll almost certainly have to average K-fold scores, count Grid Search runs, or explain why peeking at test data is wrong.',
     dependsOn: 'Hyperparameters from Ch. 4 & Ch. 6',
     appearsLater: 'Feature selection (Ch. 8), SVM C/γ (Ch. 15), Early stopping (Ch. 16)',
-    concretePreview: '5-fold CV trains 5 times on 80% / validates on 20% and averages the 5 validation errors to pick λ*.',
+    concretePreview: '5-fold CV trains 5 times on 80% / checks on 20%, averages the 5 scores to pick the best λ*, then retrains on 100%.',
     pipelineStages: ['Evaluation', 'Generalisation'],
     workedExample: {
       title: 'Compute 3-Fold Cross-Validation score by hand',
@@ -526,11 +625,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   8: {
+    plainSummary: 'Real tables have junk columns (pure noise) and duplicate columns (saying the same thing twice). Deleting them cuts overfitting, makes predictions faster, and makes the model easier to understand.',
+    storySteps: [
+      'Why drop columns? Lower variance, faster predictions, cleaner explanation — NOT lower bias!',
+      'Wrapper (Forward Stepwise): add one best column at a time by actually training models (accurate, slower: O(D²)).',
+      'Filter (Correlation / Mutual Info): score every column fast without training a model.',
+      'Embedded (LASSO): let training itself zero out junk columns automatically.',
+    ],
+    jargonDecoder: [
+      { term: 'Wrapper method', plain: 'Tests column subsets by actually training your model on each subset (e.g., Forward Stepwise).' },
+      { term: 'Filter method', plain: 'Quick pre-screening score per column before touching any ML model (fast!).' },
+      { term: 'Mutual Information I(X,Y)', plain: 'Measures ANY connection between X and Y — even curved ones like y = x² where correlation says 0!' },
+      { term: 'Embedded method', plain: 'Feature selection baked right into training (like LASSO knocking weights to 0).' },
+    ],
     teaches: 'Why drop irrelevant features (RS2 Ex. 2.1), Wrappers (Forward Stepwise O(D²)), Filters (Pearson vs. Mutual Information I(X,Y)), and Embedded (LASSO).',
-    whyNeed: 'Dropping noise features cuts variance, speeds up prediction, and improves interpretability — distinct from PCA which creates new combined axes.',
+    whyNeed: 'Two favourite exam traps live here: (1) dropping features NEVER lowers bias, and (2) zero correlation does NOT mean independent!',
     dependsOn: 'Validation (Ch. 7) & Covariance/Correlation (Ch. 2)',
     appearsLater: 'PCA dimensionality reduction contrast (Ch. 18)',
-    concretePreview: 'On y = x² with symmetric x, Pearson correlation is 0 (blind!), while Mutual Information I(X,Y) > 0 catches it!',
+    concretePreview: 'For a parabola y = x², Pearson correlation is 0 (completely blind!), while Mutual Information catches the link right away.',
     pipelineStages: ['Features', 'Evaluation', 'Generalisation'],
     decisionTable: [
       { ifYouSee: 'Why drop irrelevant features? (RS2 Ex. 2.1)', doThis: 'Reduces model VARIANCE, speeds up test prediction, improves interpretability.', watchOut: 'Dropping features does NOT reduce model bias (it can only keep or increase bias!).' },
@@ -567,11 +679,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   9: {
+    plainSummary: 'You already observed some data (like measuring an object 3 times: 4, 5, 7). Maximum Likelihood Estimation simply asks: “Which hidden setting θ makes the data we actually saw the MOST plausible?”',
+    storySteps: [
+      'Keep your data fixed and slide the bell curve (θ) until the product of heights at your data points peaks.',
+      'Take the log (turns multiplying tiny numbers into easy addition — same exact winner!).',
+      'See the magic link: Gaussian noise → Squared Error (mean); Laplace noise → Absolute Error (median).',
+      'Follow the universal step-by-step recipe to solve ANY unfamiliar distribution on the exam (RS1 2b & RS2 3).',
+    ],
+    jargonDecoder: [
+      { term: 'Likelihood L(θ)', plain: 'How well a guess θ explains the fixed data you already saw (NOT the probability that θ is true!).' },
+      { term: 'Log-likelihood (LL)', plain: 'Just ln(L(θ)) — turns ugly multiplication into addition so derivatives are super easy.' },
+      { term: 'NLL', plain: 'Minus log-likelihood: maximising LL is the exact same as minimising NLL (= your Loss function!).' },
+      { term: 'MLE (θ̂)', plain: 'The winning parameter value where the likelihood curve hits its highest peak.' },
+    ],
     teaches: 'What likelihood really is, why logarithms work, Gaussian (= OLS) vs. Laplace (= L1), the 12-step universal MLE recipe, and RS1 Ex. 2(b) + RS2 Ex. 3.',
-    whyNeed: 'MLE derives loss functions from noise assumptions, estimates prediction intervals, and appears as a 30-mark analytical question on both UZH revision sheets!',
+    whyNeed: 'MLE explains WHERE our loss functions come from — and shows up as a huge 30-mark calculation question on BOTH UZH revision sheets!',
     dependsOn: 'Probability rules, conditional independence & derivatives (Ch. 2)',
     appearsLater: 'Convex LP for L1 (Ch. 10), Generative GDA/NB (Ch. 12), Logistic Cross-Entropy (Ch. 13)',
-    concretePreview: 'On (4,5,7): Gaussian MLE → mean 5.33; Laplace MLE → median 5. On RS2 Ex. 3 (12,24,12): Rayleigh σ̂_ML = 12.',
+    concretePreview: 'On (4, 5, 7): Gaussian noise gives mean = 5.33; Laplace noise gives median = 5. On RS2 Ex. 3 (12, 24, 12): Rayleigh MLE gives σ̂ = 12.',
     pipelineStages: ['Model', 'Loss', 'Optimisation'],
     decisionTable: [
       { ifYouSee: 'Discrete probability tables + dataset (RS1 Ex. 2b)', doThis: 'Look up each row’s factor product → count exponents → L = Π θ_j^a (1−θ_j)^b → ln → partials = 0 ⇒ a/(a+b).', watchOut: 'Drop constant multipliers (like 2/3) after taking ln; check conditional independence!' },
@@ -630,11 +755,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   10: {
+    plainSummary: 'Some loss landscapes have hills and traps where you can get stuck. A “convex” problem is shaped like ONE smooth bowl — so any bottom you find is guaranteed to be the single best bottom anywhere. Plus: how to rewrite ugly absolute values |·| into clean Linear Programs.',
+    storySteps: [
+      'Convex set (no dents: straight line between any two points stays inside) & Convex function (shaped like a bowl).',
+      'Why it’s a superpower: Local bottom = Global bottom! (And strictly convex = only ONE unique winner.)',
+      'Spot the problem type: Linear Program (LP), Quadratic Program (QP), and the affine-equality rule.',
+      'The exam trick: replace |error| ≤ ζ with two straight inequalities (+error ≤ ζ and −error ≤ ζ).',
+    ],
+    jargonDecoder: [
+      { term: 'Convex function', plain: 'Shaped like a bowl (never bends downward) — any straight chord between two points sits above the curve.' },
+      { term: 'Strictly convex', plain: 'A bowl with NO flat bottom — guarantees there is only ONE unique best solution.' },
+      { term: 'Linear Program (LP)', plain: 'Minimise a straight linear formula subject to straight linear inequalities (easy & fast for solvers).' },
+      { term: 'Slack variable (ζ)', plain: 'A helper variable used to get rid of |·| or max() so a problem becomes a clean LP.' },
+    ],
     teaches: 'Convex sets & functions, strict convexity (unique minimiser!), Local = Global proof, LP/QP/QCQP/SDP classes, and turning BOTH L1 sum and L∞ max (RS1 Ex. 3c) into Linear Programs.',
-    whyNeed: 'Explains why OLS, Ridge, LASSO, Logistic Regression, and SVMs have no bad local traps — and RS1 Ex. 3(c) is a classic 15-mark LP reformulation!',
+    whyNeed: 'Guarantees OLS, Ridge, LASSO, Logistic Regression, and SVMs have no bad traps — and RS1 Ex. 3(c) (L∞ → LP) is a classic 15-mark exam question!',
     dependsOn: 'Eigenvalues & Hessians (Ch. 2), Laplace L1 loss (Ch. 9)',
     appearsLater: 'Gradient Descent & Projected GD (Ch. 11), SVM Dual QP (Ch. 15)',
-    concretePreview: 'L1 sum needs N separate slack variables ζ₁,…,ζ_N; L∞ max (RS1 Ex. 3c) needs ONE shared ceiling ζ!',
+    concretePreview: 'Sum of |errors| (L1) uses N helper variables ζ₁…ζ_N; Max |error| (L∞, RS1 3c) uses just ONE shared ceiling ζ!',
     pipelineStages: ['Loss', 'Optimisation'],
     workedExample: {
       title: 'Reformulate Maximum Absolute Error L∞ as a Linear Program (RS1 Ex. 3c)',
@@ -701,13 +839,25 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   11: {
+    plainSummary: 'When a model is too big or complicated to solve with one neat formula, you start with a random guess and walk downhill one step at a time until you reach the bottom of the loss bowl.',
+    storySteps: [
+      'Gradient Descent: check the slope, take a step downhill (x ← x − η·slope), repeat.',
+      'Step size η: too small = painfully slow; too big = overshoots and explodes!',
+      'Speed & edge cases: SGD (1 point at a time for huge data), Subgradients (sharp corners like |x|), Projected GD (clamp back inside walls).',
+      'Newton’s Method: also checks curvature (2nd derivative) to jump straight to the bottom in fewer steps — at O(D³) cost.',
+    ],
+    jargonDecoder: [
+      { term: 'Learning rate (η)', plain: 'Your step size — how far you jump downhill on every update.' },
+      { term: 'SGD / Mini-batch', plain: 'Estimate the downhill direction using 1 point (or a small batch) instead of all 100 million points.' },
+      { term: 'Subgradient', plain: 'Any valid “resting slope” at a sharp V-corner like |x| where the normal derivative doesn’t exist.' },
+      { term: 'Projected GD', plain: 'Take a normal downhill step; if you stepped outside the allowed zone, clamp back to the nearest valid spot.' },
+    ],
     teaches: 'Gradients ⊥ contours, Hessians, Batch GD & step-size stability, SGD vs. Batch GD, Sub-gradients, Projected GD, and Newton’s 2nd-order method.',
-    whyNeed: 'Most real ML models (Logistic Regression, SVMs, Neural Networks, huge-N regression) have no closed form — gradient optimisation trains them all.',
+    whyNeed: 'This is how Logistic Regression, Neural Networks, and huge datasets are actually trained — and RS2 Ex. 4 tests GD vs. Newton directly.',
     dependsOn: 'Gradients & Hessians (Ch. 2), Convexity (Ch. 10)',
     appearsLater: 'Logistic IRLS/Newton (Ch. 13), Neural Network Backprop + SGD (Ch. 16)',
-    concretePreview: 'GD walks downhill via w − η∇L (stable iff η < 2/λ_max); Newton uses H⁻¹∇L and solves quadratics in 1 step!',
+    concretePreview: 'GD walks downhill via w − η∇L (stable only when η < 2/λ_max); Newton uses curvature H⁻¹∇L and nails a quadratic bowl in 1 jump!',
     pipelineStages: ['Optimisation'],
-    materialNote: 'Built from the confirmed UZH Lecture Notes TOC (Ch. 11, pp. 146–164), Ch. 10 Slide 2 preview, and RS2 Ex. 1.4 & Ex. 4(a). Official Ch. 11 slides were not uploaded to the workspace.',
     workedExample: {
       title: '1-Step Exact Newton on Ridge Quadratic (RS2 Ex. 4a)',
       given: 'L(w) = (Xw − y)ᵀ(Xw − y) + λwᵀw, arbitrary start w⁽⁰⁾.',
@@ -768,13 +918,25 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   12: {
+    plainSummary: 'Now we switch from predicting numbers to picking categories (like Spam vs. Ham, or Zebra vs. Giraffe). Generative models learn a “profile” of what each class looks like, then use Bayes’ rule to ask: which class profile most likely produced this new point?',
+    storySteps: [
+      'Generative vs. Discriminative: learn what each class looks like p(x|y) + how common it is π_c, then flip with Bayes’ rule.',
+      'Naïve Bayes: treat every feature independently → easy mix of numbers & categories, tiny parameter count, skips missing values!',
+      'QDA (Gaussian Discriminant): give each class its own tilted oval bell curve → curved boundaries.',
+      'LDA (shared oval Σ): same oval shape for every class → quadratic x² terms cancel out → straight boundaries & Softmax/Sigmoid!',
+    ],
+    jargonDecoder: [
+      { term: 'Generative model', plain: 'Learns what data in each class looks like (so it could even generate fake examples), then classifies via Bayes’ rule.' },
+      { term: 'Class prior (π_c)', plain: 'Simply the share of training examples in class c: count(class c) / total N.' },
+      { term: 'Naïve Bayes', plain: 'Pretends all features are independent given the class — super simple, handles missing cells effortlessly.' },
+      { term: 'QDA vs. LDA', plain: 'QDA gives each class its own covariance oval (curved border); LDA forces one shared oval (straight border).' },
+    ],
     teaches: 'Generative vs. discriminative classifiers, Bayes rule, Categorical & Gaussian Naïve Bayes (with Laplace smoothing & log-probs), QDA, and LDA.',
-    whyNeed: 'Generative models model how each class generates data p(x|y), handle missing features naturally, and produce exact probabilities via Bayes rule.',
+    whyNeed: 'Directly connects MLE & Bayes’ rule to classification — and shows how LDA turns into Softmax and Sigmoid (which sets up Ch. 13!).',
     dependsOn: 'Bayes rule, Multivariate Gaussian & MLE (Ch. 2, Ch. 9)',
     appearsLater: 'Logistic Regression comparison (Ch. 13), Performance metrics (Ch. 14)',
-    concretePreview: 'LDA shares ONE covariance Σ across classes ⇒ quadratic xᵀΣ⁻¹x cancels ⇒ straight linear boundary!',
+    concretePreview: 'When every class shares one covariance oval Σ (LDA), the xᵀΣ⁻¹x terms cancel out and leave a straight linear boundary!',
     pipelineStages: ['Model', 'Prediction', 'Loss'],
-    materialNote: 'Built from the confirmed UZH Lecture Notes TOC (Ch. 12, pp. 165–184) and RS2 Ex. 1.3 & Ex. 2.3–2.5. Official Ch. 12 slides were not uploaded to the workspace.',
     workedExample: {
       title: 'Classify a message by hand with Categorical Naïve Bayes + Laplace Smoothing',
       given: '2 Spam emails (words: “win free”, “win prize”) and 2 Ham emails (“hi team”, “team lunch”). Vocabulary size V = 6. Classify new email x = (“win”, “lunch”).',
@@ -824,13 +986,25 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   13: {
+    plainSummary: 'Instead of modelling what each class looks like (Ch. 12), Logistic Regression takes a direct shortcut: compute a simple linear score wᵀx and squash it into a probability between 0% and 100% using the S-shaped Sigmoid curve.',
+    storySteps: [
+      'Take a linear score z = wᵀx and squash it into (0, 1) with Sigmoid σ(z) = 1 / (1 + e⁻ᶻ).',
+      'Decision boundary: wherever z = 0, probability is 50/50 (a straight line!).',
+      'Train it using Cross-Entropy loss (convex bowl, so no traps — but no one-shot formula, so use GD or Newton/IRLS).',
+      'Need 3+ classes? Swap Sigmoid for Softmax.',
+    ],
+    jargonDecoder: [
+      { term: 'Discriminative model', plain: 'Skips modelling p(x) and directly predicts the probability P(y=1 | x).' },
+      { term: 'Sigmoid σ(z)', plain: 'An S-curve that turns any number (−∞ to +∞) into a clean probability between 0 and 1 (σ(0) = 0.5).' },
+      { term: 'Cross-Entropy loss', plain: 'Negative log-likelihood for 0/1 probabilities — punishes you massively if you are 99% confident and wrong!' },
+      { term: 'IRLS', plain: 'Newton’s method for Logistic Regression — each step is just a Weighted Least Squares solve.' },
+    ],
     teaches: 'Discriminative binary classification, Sigmoid & log-odds linear contours, Entropy & Cross-Entropy NLL, Newton/IRLS optimisation, and Multiclass Softmax.',
-    whyNeed: 'Gives calibrated class probabilities without assuming Gaussian features — and cross-entropy + softmax are the exact output layer of modern neural networks!',
+    whyNeed: 'Workhorse classifier in real software, and Cross-Entropy + Softmax are literally the output layer of modern Neural Networks.',
     dependsOn: 'MLE (Ch. 9), Newton’s Method (Ch. 11), LDA Sigmoid bridge (Ch. 12)',
     appearsLater: 'ROC/PR thresholds (Ch. 14), Logistic vs. Hinge loss in SVM (Ch. 15), Neural Nets (Ch. 16)',
-    concretePreview: 'wᵀx = 0 ⇒ P(y=1|x) = 0.5 (decision boundary); parallel contours wᵀx = c give exact probability levels.',
+    concretePreview: 'Score wᵀx = 0 always gives 50% probability (the dividing line); parallel contour lines wᵀx = log(p₀/(1−p₀)) give exact probability levels.',
     pipelineStages: ['Model', 'Prediction', 'Loss', 'Optimisation'],
-    materialNote: 'Built from the confirmed UZH Lecture Notes TOC (Ch. 13, pp. 185–197). Official Ch. 13 slides were not uploaded to the workspace.',
     workedExample: {
       title: 'Predict probability & compute 1-sample Cross-Entropy gradient',
       given: 'Weights w = [−1, 2]ᵀ, sample x = [1, 1]ᵀ (bias included), true label y = 1.',
@@ -877,11 +1051,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   14: {
+    plainSummary: 'Plain “accuracy” lies when classes are imbalanced (if 99% of emails aren’t fraud, guessing “not fraud” every time gets 99% accuracy while catching 0% of fraud!). This chapter gives you honest scorecards: Confusion Matrix, Precision, Recall, F1, ROC, and PR curves.',
+    storySteps: [
+      'Read the 2×2 Confusion Matrix (True/False Positives & Negatives).',
+      'Know the two sides of quality: Precision (“when I raise an alarm, how often is it real?”) vs. Recall (“how many real cases did I catch?”).',
+      'Sweep the probability threshold τ to draw the ROC curve (TPR vs. FPR) and PR curve.',
+      'Combine binary classifiers for 3+ classes using One-vs-Rest (K models) or One-vs-One (K(K−1)/2 models).',
+    ],
+    jargonDecoder: [
+      { term: 'Precision', plain: 'Out of all the positive alarms you raised, what fraction were actually right? TP / (TP + FP).' },
+      { term: 'Recall (TPR)', plain: 'Out of all the truly positive cases out there, what fraction did you catch? TP / (TP + FN).' },
+      { term: 'F1 Score', plain: 'One single score blending Precision and Recall — stays low if EITHER one is terrible.' },
+      { term: 'ROC / AUC', plain: 'Curves showing Recall vs. False-Alarm Rate across every threshold; AUC = 0.5 is a coin flip, 1.0 is perfect.' },
+    ],
     teaches: 'Multi-class strategies (OvR vs. OvO), Confusion Matrix (TP/FP/TN/FN), Precision, Recall, F1, ROC curves & AUC, and Precision–Recall curves.',
-    whyNeed: 'Accuracy is a dangerous trap on imbalanced data (99% negative ⇒ predicting all 0 gets 99% accuracy!). Threshold-aware metrics show the real trade-off.',
+    whyNeed: 'Easy, guaranteed exam marks if you know the fraction formulas and ROC/PR curve rules (RS2 Ex. 2.10!).',
     dependsOn: 'Probabilistic classifiers & thresholds (Ch. 12–13)',
     appearsLater: 'Evaluating SVMs & Neural Networks (Ch. 15–16)',
-    concretePreview: 'Lowering threshold τ raises Recall (catches more positives) at the cost of more False Positives (lower Precision).',
+    concretePreview: 'Lowering your alarm threshold catches more real cases (Recall ↑) but triggers more false alarms (Precision ↓).',
     pipelineStages: ['Evaluation'],
     materialNote: 'Built from the confirmed UZH Lecture Notes TOC (Ch. 14, pp. 198–211) and RS2 Ex. 2.10 (ROC curve properties). Official Ch. 14 slides were not uploaded to the workspace.',
     workedExample: {
@@ -930,11 +1117,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   15: {
+    plainSummary: 'Lots of straight lines can separate two groups of dots. An SVM picks the safest line: the one that leaves the WIDEST empty street (margin) between the two classes, resting only on the few closest border points (“Support Vectors”).',
+    storySteps: [
+      'Maximum Margin: make the street width 2 / ‖w‖₂ as wide as possible (= minimise ½‖w‖₂²).',
+      'Support Vectors: ONLY the few points sitting right on the ±1 curbs actually hold up the boundary.',
+      'Soft Margin: messy overlapping data? Allow points to cross the curb for a penalty C·ξᵢ (Hinge Loss).',
+      'Kernel SVM: rewrite the math using only dot products so you can plug in an RBF/Poly kernel for curved borders!',
+    ],
+    jargonDecoder: [
+      { term: 'Margin (2 / ‖w‖₂)', plain: 'The total width of the empty “no-man’s-land” street separating the +1 and −1 dots.' },
+      { term: 'Support Vectors', plain: 'The few border points touching the ±1 edges — delete every other point and the line wouldn’t move an inch!' },
+      { term: 'Slack variable (ξᵢ)', plain: 'How far a point is allowed to violate the street when the classes overlap (controlled by penalty C).' },
+      { term: 'Mercer Kernel', plain: 'A valid similarity function you can drop into Dual SVM to draw curved decision boundaries.' },
+    ],
     teaches: 'Maximum-margin geometry, w ⊥ boundary & margin 2/‖w‖₂, Support Vectors, Hard vs. Soft margin (slack ξᵢ, hinge loss), Primal → Dual QP, KKT conditions, and Mercer Kernels.',
-    whyNeed: 'SVMs combine maximum-margin generalisation with the Kernel Trick — and Revision Sheet 2 Exercise 5 is a full 25-mark SVM geometry & theory question!',
+    whyNeed: 'Revision Sheet 2 Exercise 5 is a full 25-mark SVM geometry & theory question — once you see the “widest street” picture, those points become super approachable!',
     dependsOn: 'Perceptron (Ch. 1), Kernels (Ch. 4), Convex QP & Lagrange multipliers (Ch. 2, 10)',
     appearsLater: 'Contrasted with deep learned features in Neural Networks (Ch. 16)',
-    concretePreview: 'Move a non-support vector and the boundary doesn’t budge; touch a support vector on the ±1 gutter and the whole street rotates!',
+    concretePreview: 'Move a point far from the street and nothing changes; nudge a Support Vector on the curb and the whole street tilts!',
     pipelineStages: ['Model', 'Loss', 'Optimisation'],
     materialNote: 'Built from the confirmed UZH Lecture Notes TOC (Ch. 15, pp. 212–234) and RS2 Ex. 2.7–2.8 & Ex. 5 (25-mark SVM geometry). Official Ch. 15 slides were not uploaded to the workspace.',
     workedExample: {
@@ -986,11 +1186,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   16: {
+    plainSummary: 'Instead of hand-crafting features (like x² or RBF bumps), a Neural Network stacks simple layers of weighted sums + non-linear switches (like ReLU) so the network LEARNS its own features automatically via the chain rule (Backpropagation).',
+    storySteps: [
+      'Forward pass: multiply by weights, add bias, pass through a bendy activation (ReLU) so layers don’t collapse into one line.',
+      'Backpropagation: walk backwards from the error using the chain rule to see how much each weight is to blame.',
+      'Stop training glitches: use ReLU to avoid vanishing gradients, plus Dropout / Early Stopping to stop overfitting.',
+      'CNNs for images: slide tiny shared-weight filters across pixels (just like graphics/image shaders!).',
+    ],
+    jargonDecoder: [
+      { term: 'Activation (ReLU)', plain: 'A non-linear switch like max(0, z). Without it, 100 stacked layers just collapse into 1 plain straight line!' },
+      { term: 'Backpropagation', plain: 'Just the calculus chain rule run backwards from the output error so you don’t recompute the same pieces twice.' },
+      { term: 'Vanishing gradient', plain: 'Multiplying tiny sigmoid slopes (< 0.25) across many layers makes early-layer updates shrink to basically 0.' },
+      { term: 'CNN filter', plain: 'A small K×K grid of weights sliding across an image to spot edges/shapes anywhere (reusing the exact same weights!).' },
+    ],
     teaches: 'Artificial neurons & MLPs, non-linear activations (ReLU vs. Sigmoid/Tanh), forward pass, backpropagation via chain rule, vanishing gradients, dropout/early stopping, and CNNs.',
-    whyNeed: 'Connects directly to your graphics/CV intuition (2D convolution filters = image shaders!) and explains how deep models learn features automatically.',
+    whyNeed: 'Connects straight to your graphics/CV intuition (convolution shaders!) and ties together Perceptrons, Chain Rule, and SGD.',
     dependsOn: 'Perceptron (Ch. 1), Multivariable chain rule (Ch. 2), SGD (Ch. 11)',
     appearsLater: 'Core architecture of modern vision & deep learning systems',
-    concretePreview: 'One 3×3 edge-detection filter slides across a 5×5 image grid to produce a 3×3 feature map with shared weights!',
+    concretePreview: 'A 3×3 filter sliding over a 5×5 image grid produces a 3×3 feature map using just 9 shared weights!',
     pipelineStages: ['Features', 'Model', 'Loss', 'Optimisation'],
     materialNote: 'Built from the confirmed UZH Lecture Notes TOC (Ch. 16, pp. 235–254). Official Ch. 16 slides were not uploaded to the workspace.',
     workedExample: {
@@ -1039,11 +1252,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   17: {
+    plainSummary: 'Now there are NO labels y at all — just raw points. Clustering automatically sorts points into natural groups of similar neighbours.',
+    storySteps: [
+      'k-Means (Lloyd’s loop): (1) colour every point by its nearest centre, (2) move each centre to the average of its points, repeat.',
+      'Watch k-Means’s limits: starting spots matter (non-convex!), and it can only cut space into straight-edged blobs.',
+      'Hierarchical clustering: merge closest pairs step-by-step into a tree (dendrogram) you can slice at any K.',
+      'Weird shapes (like rings)? Use Spectral Clustering (connect nearby points into a graph and cluster its eigenvectors).',
+    ],
+    jargonDecoder: [
+      { term: 'k-Means vs. k-NN', plain: 'k-Means = NO labels (finds K group centres). k-NN = HAS labels (votes among k nearest labelled neighbours).' },
+      { term: 'Centroid (μ_k)', plain: 'The average (middle point) of all data points currently assigned to cluster k.' },
+      { term: 'Dendrogram', plain: 'A family tree showing which points/clusters merged first; slice horizontally to choose how many clusters you want.' },
+      { term: 'Spectral Clustering', plain: 'Handles rings/moons by turning points into a neighbourhood graph first, then running k-Means on graph eigenvectors.' },
+    ],
     teaches: 'Unsupervised clustering, k-Means & Lloyd’s algorithm (initialisation sensitivity & local optima), k-Means vs. k-NN, Hierarchical linkage (single/complete/average), Dissimilarity matrices, and Spectral clustering.',
-    whyNeed: 'Discovers natural groups in unlabelled data — and distinguishing k-Means vs. k-NN + understanding non-convex clusters (where spectral clustering wins!) are classic exam topics.',
+    whyNeed: 'Classic exam concepts: tracing Lloyd’s algorithm by hand, never mixing up k-Means vs. k-NN, and knowing why Spectral beats k-Means on rings.',
     dependsOn: 'Euclidean distance (Ch. 2) & Eigenvectors (Ch. 2)',
     appearsLater: 'Paired with PCA (Ch. 18) for unsupervised exploration',
-    concretePreview: 'Lloyd’s algorithm alternates (1) assign each point to nearest centroid → (2) move centroid to cluster mean until assignments stop changing.',
+    concretePreview: 'Lloyd’s loop repeats: assign each dot to its closest centre → move each centre to its group’s average → stop when nothing moves.',
     pipelineStages: ['Unlabelled Data', 'Similarity / Structure', 'Objective', 'Algorithm (Lloyd / SVD)', 'Clusters / Components'],
     unsupervised: true,
     materialNote: 'Built from the confirmed UZH Lecture Notes TOC (Ch. 17). Official Ch. 17 slides were not uploaded to the workspace.',
@@ -1093,11 +1319,24 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   },
 
   18: {
+    plainSummary: 'Got a table with 100 columns and want to compress it down to 2 or 10 columns without losing the big picture? PCA finds the directions where your data spreads out the most and projects everything onto those top few axes.',
+    storySteps: [
+      'Step 0 (Never skip!): centre every column (subtract its average so the cloud sits around 0).',
+      'Find the best axis: the line where points spread out the MOST is the exact same line with the SMALLEST projection error!',
+      'How to compute it: top eigenvectors of covariance matrix S — or right singular vectors V from SVD (faster & cleaner).',
+      'Pick how many axes k to keep by checking % of variance kept (sum of top k eigenvalues / sum of all eigenvalues).',
+    ],
+    jargonDecoder: [
+      { term: 'Centring data', plain: 'Subtracting each column’s mean so the cloud is centred at zero (mandatory first step!).' },
+      { term: 'Principal Component', plain: 'A new tilted axis direction (eigenvector) capturing the biggest remaining spread in your data.' },
+      { term: 'Explained variance', plain: 'What % of the data’s original spread you kept after dropping the boring small axes.' },
+      { term: 'Reconstruction error', plain: 'How much squared distance you lost by flattening points onto the top k axes — literally the sum of dropped eigenvalues!' },
+    ],
     teaches: 'Centring data, Covariance matrix eigenvectors & SVD, equivalence of Maximum Variance and Minimum Reconstruction Error, explained variance ratio, and choosing k.',
-    whyNeed: 'Compresses high-dimensional data (like Eigenfaces & LSA) while keeping maximum signal — uniting eigenvalues (Ch. 2) and linear projection cleanly!',
+    whyNeed: 'Ties eigenvalues (Ch. 2) into real compression (like Eigenfaces), and explained-variance / reconstruction-error calculations are quick exam wins.',
     dependsOn: 'Covariance matrices & Eigenvectors (Ch. 2)',
     appearsLater: 'Preprocessing for high-D ML pipelines, visualisation & compression',
-    concretePreview: 'Rotating a 1D line through a 2D cloud: the EXACT angle that maximises projected spread simultaneously minimises orthogonal error!',
+    concretePreview: 'Spin a 1D line through a 2D cloud: the angle with the widest shadow is ALWAYS the angle with the shortest red error drops!',
     pipelineStages: ['Unlabelled Data', 'Centring / Scaling', 'Objective', 'Algorithm (Lloyd / SVD)', 'Clusters / Components', 'Reconstruction / Eval'],
     unsupervised: true,
     materialNote: 'Built from the confirmed UZH Lecture Notes TOC (Ch. 18). Official Ch. 18 slides were not uploaded to the workspace.',

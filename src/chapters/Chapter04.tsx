@@ -106,18 +106,77 @@ export function Chapter04() {
         <div className="gn-legend" aria-label="Color legend">
           <span className="gn-legend-item gn-blue">
             <span className="gn-swatch-dot" />
-            Observed data, inputs &amp; centres (<MathFormula tex="\mathbf{x},\, y_i,\, \boldsymbol{\mu}_m" />)
+            Data &amp; landmarks (<MathFormula tex="\mathbf{x},\, y_i,\, \boldsymbol{\mu}_m" />)
           </span>
           <span className="gn-legend-item gn-green">
             <span className="gn-swatch-line" />
-            Fitted model, good fit &amp; kernel shortcut (<MathFormula tex="\hat{y},\, \kappa" />)
+            Fitted curve &amp; kernel shortcut (<MathFormula tex="\hat{y},\, \kappa" />)
           </span>
           <span className="gn-legend-item gn-red">
             <span className="gn-swatch-gap" />
-            Under-/overfitting, residuals &amp; <MathFormula tex="O(D^p)" /> cost
+            Over/underfitting &amp; <MathFormula tex="O(D^p)" /> blow-up
           </span>
         </div>
       </header>
+
+      {/* ── 3-Second Visual Scan: Plain Linear vs. Polynomial vs. Kernels ── */}
+      <div style={{ overflowX: 'auto', marginBottom: '1.1rem' }}>
+        <table
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            fontSize: '0.84rem',
+            lineHeight: 1.48,
+            background: 'var(--surface)',
+            border: '1px solid var(--gn-rule)',
+          }}
+        >
+          <thead>
+            <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.77rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              <th style={{ padding: '0.48rem 0.58rem' }}>Method</th>
+              <th style={{ padding: '0.48rem 0.58rem' }}>What columns you put in table</th>
+              <th style={{ padding: '0.48rem 0.58rem' }}>Pros</th>
+              <th style={{ padding: '0.48rem 0.58rem' }}>Cons</th>
+              <th style={{ padding: '0.48rem 0.58rem' }}>Formula</th>
+              <th style={{ padding: '0.48rem 0.58rem' }}>Exam note</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.48rem 0.58rem', fontWeight: 700 }}>Plain Linear</td>
+              <td style={{ padding: '0.48rem 0.58rem' }}>Just <code>[1, x]</code></td>
+              <td style={{ padding: '0.48rem 0.58rem' }}>Super fast, hard to overfit</td>
+              <td style={{ padding: '0.48rem 0.58rem' }}>Stuck straight (underfits curves!)</td>
+              <td style={{ padding: '0.48rem 0.58rem' }}><MathFormula tex="w_0 + w_1 x" /></td>
+              <td style={{ padding: '0.48rem 0.58rem', color: 'var(--amber)' }}>More data NEVER fixes curved underfit.</td>
+            </tr>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.48rem 0.58rem', fontWeight: 700 }} className="gn-blue">Polynomial Basis</td>
+              <td style={{ padding: '0.48rem 0.58rem' }}>Add powers <code>[1, x, x², …, xᵖ]</code></td>
+              <td style={{ padding: '0.48rem 0.58rem' }}>Fits curves with the exact same OLS formula!</td>
+              <td style={{ padding: '0.48rem 0.58rem' }}>Explodes to <strong className="gn-red"><MathFormula tex="O(D^p)" /></strong> cols in high D</td>
+              <td style={{ padding: '0.48rem 0.58rem' }}><MathFormula tex="\sum_{k=0}^p w_k x^k" /></td>
+              <td style={{ padding: '0.48rem 0.58rem', color: 'var(--amber)' }}>Curved in <MathFormula tex="x" />, still LINEAR in weights <MathFormula tex="w" />!</td>
+            </tr>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.48rem 0.58rem', fontWeight: 700 }} className="gn-green">Poly Kernel</td>
+              <td style={{ padding: '0.48rem 0.58rem' }}>Similarity to landmarks (no explicit expansion!)</td>
+              <td style={{ padding: '0.48rem 0.58rem' }}>Runs in <strong className="gn-green"><MathFormula tex="O(D+\log p)" /></strong> instead of <MathFormula tex="O(D^p)" /></td>
+              <td style={{ padding: '0.48rem 0.58rem' }}>Needs landmark pairs (<MathFormula tex="N\times N" /> matrix)</td>
+              <td style={{ padding: '0.48rem 0.58rem' }}><MathFormula tex="(\mathbf{x}\cdot\mathbf{x}'+\theta)^p" /></td>
+              <td style={{ padding: '0.48rem 0.58rem', color: 'var(--amber)' }}>Cross-term has <MathFormula tex="\sqrt{2}" />! <MathFormula tex="\theta>0" /> adds lower degrees.</td>
+            </tr>
+            <tr>
+              <td style={{ padding: '0.48rem 0.58rem', fontWeight: 700 }} className="gn-green">RBF Kernel</td>
+              <td style={{ padding: '0.48rem 0.58rem' }}>Bell-curve closeness to each centre <MathFormula tex="\boldsymbol{\mu}_m" /></td>
+              <td style={{ padding: '0.48rem 0.58rem' }}>Fits almost ANY shape (universal); runs in <MathFormula tex="O(D)" /></td>
+              <td style={{ padding: '0.48rem 0.58rem' }}>Struggles in very high D (all distances look equal)</td>
+              <td style={{ padding: '0.48rem 0.58rem' }}><MathFormula tex="\exp(-\gamma\|\mathbf{x}-\mathbf{x}'\|^2)" /></td>
+              <td style={{ padding: '0.48rem 0.58rem', color: 'var(--amber)' }}>Secretly infinite-dim! Big <MathFormula tex="\gamma" /> = spiky overfit!</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       {/* ═══════════════════════════════════════════════════════════
           4.1 & 4.2 · POLYNOMIAL BASIS EXPANSION
@@ -126,12 +185,12 @@ export function Chapter04() {
 
       <div className="gn-flow">
         <section className="gn-row">
-          <div className="gn-label gn-label-green">Why we need it</div>
+          <div className="gn-label gn-label-green">The problem &amp; trick</div>
           <div className="gn-body gn-math-lg">
             <p className="gn-note">
               Plain linear regression (<MathFormula tex="\hat{y} = w_0 + w_1 x" />) can{' '}
-              <span className="gn-red">only draw a straight line</span>. When your data curves, no choice
-              of <MathFormula tex="w_0, w_1" /> can bend it.
+              <span className="gn-red">only draw a straight line</span>. If your real data bends like a
+              U-shape or a wave, no straight line will ever fit it well.
             </p>
             <div className="gn-green">
               <MathFormula
@@ -140,79 +199,77 @@ export function Chapter04() {
               />
             </div>
             <p className="gn-note">
-              We invent extra feature columns (<MathFormula tex="x^2, x^3, \dots" />) from{' '}
-              <span className="gn-blue">
-                <MathFormula tex="x" />
-              </span>{' '}
-              and feed the bigger matrix <MathFormula tex="X" /> into the{' '}
+              <strong>Here is the whole trick:</strong> before running linear regression, we just add extra
+              calculated columns (<MathFormula tex="x^2, x^3, \dots" />) to our table from{' '}
+              <span className="gn-blue"><MathFormula tex="x" /></span>. Then we run the{' '}
               <strong>exact same linear regression formula</strong>{' '}
-              <span className="gn-green">
-                <MathFormula tex="\mathbf{w} = (X^\top X)^{-1}X^\top\mathbf{y}" />
-              </span>
-              . The result is curved in <MathFormula tex="x" />, yet still linear in the weights{' '}
-              <MathFormula tex="\mathbf{w}" />.
+              <span className="gn-green"><MathFormula tex="\mathbf{w} = (X^\top X)^{-1}X^\top\mathbf{y}" /></span>!
+              Even though the plotted curve bends in <MathFormula tex="x" />, the math only sees a normal
+              weighted sum of columns — so nothing in our solver has to change.
             </p>
           </div>
         </section>
 
         <section className="gn-row">
-          <div className="gn-label gn-label-blue">Step-by-step</div>
+          <div className="gn-label gn-label-blue">See it happen</div>
           <div className="gn-body">
             <p className="gn-note">
-              Watch the exact same 5 curved points fitted with plain linear regression vs. after adding
-              one column <span className="gn-green"><MathFormula tex="x^2" /></span>. Edit any{' '}
-              <span className="gn-blue"><MathFormula tex="y" /></span> or slide{' '}
-              <strong>Test x</strong> to see every matrix and formula recalculate live:
+              Look at the same 5 curved points below: on the left is plain linear regression (stuck straight),
+              and on the right we added just one column <span className="gn-green"><MathFormula tex="x^2" /></span>.
+              Change any <span className="gn-blue"><MathFormula tex="y" /></span> or slide{' '}
+              <strong>Test x</strong> to watch the table and numbers update live:
             </p>
             <PolyBasisWalkthrough />
           </div>
         </section>
 
         <section className="gn-row">
-          <div className="gn-label">Too many powers?</div>
+          <div className="gn-label">Too many columns?</div>
           <div className="gn-body">
             <p className="gn-note">
-              If adding <MathFormula tex="x^2" /> helps, why not add up to <MathFormula tex="x^{10}" />?
-              Compare <span className="gn-red">Deg 1 (underfits)</span>,{' '}
-              <span className="gn-green">Deg 2 (matches true quadratic)</span>, and{' '}
-              <span className="gn-red">Deg 7 / 10 (overfits small data)</span>. Then switch to{' '}
-              <strong>More data (N=72)</strong>: extra data tames high-degree wiggles, while Deg 1{' '}
-              <em>still</em> underfits.
+              Wait: if adding <MathFormula tex="x^2" /> works great, why not add all the way up to{' '}
+              <MathFormula tex="x^{10}" />? Because too many powers let the curve wiggle wildly just to touch
+              every noisy dot! Compare <span className="gn-red">Deg 1 (too stiff / underfits)</span>,{' '}
+              <span className="gn-green">Deg 2 (just right)</span>, and{' '}
+              <span className="gn-red">Deg 7 / 10 (too wiggly / overfits)</span>. Then click{' '}
+              <strong>More data (N=72)</strong>: extra data calms down the wiggles, while Deg 1 stays stuck
+              straight.
             </p>
             <PolyOverfitDataLab />
           </div>
         </section>
 
         <section className="gn-row">
-          <div className="gn-label gn-label-red">Higher dims &amp; cost</div>
+          <div className="gn-label gn-label-red">The big catch</div>
           <div className="gn-body">
+            <p className="gn-note" style={{ marginTop: 0 }}>
+              With 1 input <MathFormula tex="x" />, adding powers is cheap. With many inputs (like 100
+              columns), you have to add every combination like <MathFormula tex="x_1 x_2, x_1 x_3, \dots" /> —
+              and the number of columns explodes fast:
+            </p>
             <div className="gn-matrix-block">
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag">2D linear plane</span>
+                <span className="gn-matrix-tag">2 inputs, degree 1</span>
                 <div className="gn-blue">
-                  <MathFormula tex="\psi_{\text{poly}}^{1}(\mathbf{x}) = [1,\; x_1,\; x_2]^\top" />
+                  <MathFormula tex="\psi_{\text{poly}}^{1}(\mathbf{x}) = [1,\; x_1,\; x_2]^\top" /> (3 columns)
                 </div>
               </div>
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag">2D quadratic surface</span>
+                <span className="gn-matrix-tag">2 inputs, degree 2</span>
                 <div className="gn-blue">
-                  <MathFormula tex="\psi_{\text{poly}}^{2}(\mathbf{x}) = [1,\; x_1,\; x_2,\; x_1^2,\; x_2^2,\; x_1 x_2]^\top" />
+                  <MathFormula tex="\psi_{\text{poly}}^{2}(\mathbf{x}) = [1,\; x_1,\; x_2,\; x_1^2,\; x_2^2,\; x_1 x_2]^\top" /> (6 columns)
                 </div>
               </div>
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-red">D dims, degree p</span>
+                <span className="gn-matrix-tag gn-red">D inputs, degree p</span>
                 <div className="gn-red">
-                  <MathFormula tex="\text{Features} = \binom{D+p}{p} = O(D^p) \quad \text{(curse of dimensionality)}" />
+                  <MathFormula tex="\text{Columns} = \binom{D+p}{p} = O(D^p) \quad \text{(way too many columns!)}" />
                 </div>
               </div>
             </div>
             <p className="gn-note">
-              In higher dimensions, all cross-products <MathFormula tex="x_1^{n_1}\cdots x_D^{n_D}" /> cause
-              the feature vector and parameter count to explode as{' '}
-              <span className="gn-red">
-                <MathFormula tex="O(D^p)" />
-              </span>
-              , quickly becoming slow and prone to overfitting.
+              Try dragging <MathFormula tex="D" /> and <MathFormula tex="p" /> below to see how quickly
+              building explicit polynomial columns becomes impossible:
             </p>
             <FeatureExplosionLab />
           </div>
@@ -273,19 +330,18 @@ export function Chapter04() {
               <MathFormula tex="\kappa(\mathbf{x}', \mathbf{x}) = \phi(\mathbf{x}') \cdot \phi(\mathbf{x})" display />
             </div>
             <p className="gn-note">
-              Why call that similarity function a <strong>kernel</strong>? Because behind the scenes,{' '}
-              <span className="gn-green"><MathFormula tex="\kappa(\boldsymbol{\mu}_m, \mathbf{x})" /></span>{' '}
-              equals the dot product <MathFormula tex="\phi(\boldsymbol{\mu}_m)\cdot\phi(\mathbf{x})" />{' '}
-              in a huge (or even infinite-dimensional!) expanded feature space — computed directly from{' '}
-              <span className="gn-blue"><MathFormula tex="\boldsymbol{\mu}_m, \mathbf{x}" /></span> in one
-              fast step, without ever writing out <MathFormula tex="\phi(\mathbf{x})" />. That shortcut is
-              the <strong className="gn-green">kernel trick</strong>.
+              <strong>In plain words:</strong> a kernel is a math shortcut. Instead of actually expanding two
+              points into a million power columns <MathFormula tex="\phi(\mathbf{x})" /> and dotting them
+              together, you plug the original short vectors <span className="gn-blue"><MathFormula tex="\mathbf{x}, \mathbf{x}'" /></span>{' '}
+              into one tiny formula <span className="gn-green"><MathFormula tex="\kappa(\mathbf{x}', \mathbf{x})" /></span>{' '}
+              and get the <strong>exact same answer</strong>! Think of it like computing{' '}
+              <MathFormula tex="(a+b)^2" /> directly instead of expanding <MathFormula tex="a^2+2ab+b^2" />.
             </p>
           </div>
         </section>
 
         <section className="gn-row">
-          <div className="gn-label gn-label-blue">Kernel model</div>
+          <div className="gn-label gn-label-blue">Using it to predict</div>
           <div className="gn-body gn-math-lg">
             <div className="gn-blue">
               <MathFormula
@@ -300,12 +356,11 @@ export function Chapter04() {
               />
             </div>
             <p className="gn-note">
-              The centres{' '}
-              <span className="gn-blue">
-                <MathFormula tex="\boldsymbol{\mu}_1, \dots, \boldsymbol{\mu}_M" />
-              </span>{' '}
-              are hyperparameters (often set to the training points themselves). Kernels also work on
-              non-vector data (string, graph, and tree kernels; revisited in SVMs).
+              Pick <MathFormula tex="M" /> reference landmarks{' '}
+              <span className="gn-blue"><MathFormula tex="\boldsymbol{\mu}_1, \dots, \boldsymbol{\mu}_M" /></span>{' '}
+              (often just your training points!). For any new point <MathFormula tex="\mathbf{x}" />, score
+              how similar it is to each landmark and take a weighted sum. Bonus: kernels even work on text or
+              graphs as long as you can define a similarity score!
             </p>
           </div>
         </section>
@@ -386,48 +441,39 @@ export function Chapter04() {
 
       <div className="gn-flow">
         <section className="gn-row">
-          <div className="gn-label gn-label-green">RBF formula</div>
+          <div className="gn-label gn-label-green">RBF in plain words</div>
           <div className="gn-body gn-math-lg">
+            <div className="gn-readout" style={{ fontFamily: 'inherit', borderLeft: '4px solid var(--gn-green)', padding: '0.7rem 0.9rem', fontSize: '0.92rem', lineHeight: 1.6 }}>
+              <div>
+                <strong className="gn-green">Closeness score (<MathFormula tex="\kappa_{\text{RBF}}" />)</strong> ={' '}
+                <code>1 ÷ e^(sharpness γ × squared distance ‖x − c‖²)</code>
+              </div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                Always between <strong>0</strong> and <strong>1</strong>: sitting right on the landmark gives{' '}
+                <strong className="gn-green">e⁰ = 1</strong>; far away drops smoothly toward{' '}
+                <strong className="gn-red">0</strong>. (Remember: NO square root on distance!)
+              </div>
+            </div>
             <div className="gn-green">
               <MathFormula
-                tex="\kappa_{\text{RBF}}(\mathbf{x}', \mathbf{x}) = \exp\!\left(-\gamma\|\mathbf{x} - \mathbf{x}'\|^2\right) = \frac{1}{e^{\gamma\|\mathbf{x}-\mathbf{x}'\|^2}} \in (0, 1]"
+                tex="\kappa_{\text{RBF}}(\mathbf{x}', \mathbf{x}) = \exp\!\left(-\gamma\|\mathbf{x} - \mathbf{x}'\|^2\right) = \frac{1}{e^{\gamma\|\mathbf{x}-\mathbf{x}'\|^2}} \in (0, 1], \qquad \gamma = \frac{1}{2\sigma^2} > 0"
                 display
               />
-            </div>
-            <p className="gn-note">
-              Also written with width <MathFormula tex="\gamma = \frac{1}{2\sigma^2} > 0" />. It acts as
-              a smooth <strong>similarity score</strong> between 0 and 1:
-            </p>
-            <div className="gn-formula-group">
-              <div className="gn-formula-item">
-                <span className="gn-green">
-                  <MathFormula tex="\gamma\|\mathbf{x}-\mathbf{x}'\|^2 \to 0 \;\implies\; \kappa_{\text{RBF}} \to 1" />
-                </span>
-                <span className="gn-formula-live">Points very close (or γ very small → wide bump)</span>
-              </div>
-              <div className="gn-formula-item">
-                <span className="gn-red">
-                  <MathFormula tex="\gamma\|\mathbf{x}-\mathbf{x}'\|^2 \to \infty \;\implies\; \kappa_{\text{RBF}} \to 0" />
-                </span>
-                <span className="gn-formula-live">Points far apart (or γ very large → narrow spike)</span>
-              </div>
             </div>
           </div>
         </section>
 
         <section className="gn-row">
-          <div className="gn-label gn-label-blue">Infinite space</div>
+          <div className="gn-label gn-label-blue">Why it’s “infinite”</div>
           <div className="gn-body">
             <p className="gn-note">
-              Unlike the polynomial kernel, the implicit map{' '}
-              <span className="gn-blue">
-                <MathFormula tex="\phi_{\text{RBF}} : \mathbb{R}^D \to \mathbb{R}^\infty" />
-              </span>{' '}
-              is <strong>infinite-dimensional</strong> — impossible to compute explicitly, yet{' '}
+              Fun exam fact: if you Taylor-expand <MathFormula tex="\exp(\cdot)" />, the RBF kernel is
+              secretly doing a dot product of polynomial terms of <strong>every degree from 0 to ∞</strong>!
+              You could <em>never</em> build an infinite table by hand — yet{' '}
               <span className="gn-green">
                 <MathFormula tex="\exp(-\gamma\|\mathbf{x}-\mathbf{x}'\|^2)" />
               </span>{' '}
-              takes only <MathFormula tex="O(D)" /> time!
+              computes the exact result in just <MathFormula tex="O(D)" /> time.
             </p>
 
             <RbfFeatureMapLab />
@@ -461,38 +507,48 @@ export function Chapter04() {
 
         {/* 4.4 Choosing centres μ_i and width γ */}
         <section className="gn-row">
-          <div className="gn-label">Hyperparameters</div>
+          <div className="gn-label">Tuning γ (Scan table)</div>
           <div className="gn-body">
-            <div className="gn-matrix-block">
-              <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-blue">Centres μ₁…μ_M</span>
-                <div>
-                  Common choice: use all <MathFormula tex="N" /> training points as centres →{' '}
-                  <MathFormula tex="N \times N" /> kernel matrix (<MathFormula tex="N^2" /> entries, costly
-                  for huge <MathFormula tex="N" />).
-                </div>
-              </div>
-              <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-red">Small γ (wide)</span>
-                <div className="gn-red">
-                  <strong>Underfits</strong> (nearly flat curve).{' '}
-                  <strong>Adding more data does NOT help!</strong>
-                </div>
-              </div>
-              <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-green">Suitable γ</span>
-                <div className="gn-green">
-                  <strong>Good fit</strong> — closely tracks true wave; more data refines it further.
-                </div>
-              </div>
-              <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-red">Large γ (narrow)</span>
-                <div className="gn-red">
-                  <strong>Overfits</strong> (spiky needles at each point).{' '}
-                  <strong>More data can reduce overfitting</strong> (though tuning <MathFormula tex="\gamma" />{' '}
-                  is better).
-                </div>
-              </div>
+            <div style={{ overflowX: 'auto', marginBottom: '0.75rem' }}>
+              <table
+                style={{
+                  width: '100%',
+                  borderCollapse: 'collapse',
+                  fontSize: '0.84rem',
+                  lineHeight: 1.45,
+                  background: 'var(--surface)',
+                  border: '1px solid var(--gn-rule)',
+                }}
+              >
+                <thead>
+                  <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                    <th style={{ padding: '0.45rem 0.55rem' }}>Knob setting</th>
+                    <th style={{ padding: '0.45rem 0.55rem' }}>Bump shape</th>
+                    <th style={{ padding: '0.45rem 0.55rem' }}>Result</th>
+                    <th style={{ padding: '0.45rem 0.55rem' }}>Does more data fix it?</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                    <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-red">Tiny γ (e.g. 0.01)</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}>Huge wide flat hill</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }} className="gn-red"><strong>Underfits</strong> (too smooth)</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }} className="gn-red"><strong>NO!</strong> (must raise γ)</td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                    <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-green">Just-right γ</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}>Smooth local bumps</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }} className="gn-green"><strong>Good fit</strong></td>
+                    <td style={{ padding: '0.45rem 0.55rem' }} className="gn-green">Yes, gets even cleaner</td>
+                  </tr>
+                  <tr>
+                    <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-red">Huge γ (e.g. 50)</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}>Skinny sharp needles</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }} className="gn-red"><strong>Overfits</strong> (memorises dots)</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }} className="gn-green"><strong>Yes</strong> (dense dots overlap &amp; smooth out, though lowering γ is faster!)</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
             <RbfFitGammaLab />
@@ -500,20 +556,20 @@ export function Chapter04() {
         </section>
 
         <section className="gn-row">
-          <div className="gn-label gn-label-red">Limits &amp; scope</div>
+          <div className="gn-label gn-label-red">When RBF struggles</div>
           <div className="gn-body">
             <p className="gn-note">
-              <strong>Curse of dimensionality:</strong> in very high dimensions, pairwise Euclidean
-              distances <MathFormula tex="\|\mathbf{x}-\mathbf{x}'\|" /> become nearly equal across all
-              points, so RBF similarities lose contrast and the model{' '}
-              <span className="gn-red">underfits</span> unless data grows exponentially or dimension is
-              reduced.
+              <strong>Too many dimensions (curse of dimensionality):</strong> when your data has hundreds of
+              columns, almost every pair of points ends up roughly the same distance apart. So the RBF
+              similarity score looks nearly the same for everyone, and the model{' '}
+              <span className="gn-red">underfits</span> unless you cut down dimensions or get huge data.
             </p>
             <p className="gn-note">
-              <strong>Universality:</strong> RBF kernels are <em>universal</em> — with enough centres{' '}
-              <MathFormula tex="M" /> they can approximate any continuous function arbitrarily well, at the
-              price of overfitting risk and <MathFormula tex="O(N^2)" /> compute when using all data as
-              centres. (We tune <MathFormula tex="\gamma" /> systematically via validation in Ch. 7.)
+              <strong>Big upside &amp; cost:</strong> RBF bumps can fit practically <em>any</em> smooth
+              curve (it is &ldquo;universal&rdquo;), as long as you have enough landmarks — though using all{' '}
+              <MathFormula tex="N" /> training points as landmarks builds an <MathFormula tex="N\times N" />{' '}
+              table (slow for big datasets). We’ll see how to pick the best <MathFormula tex="\gamma" />{' '}
+              properly in Chapter 7.
             </p>
           </div>
         </section>

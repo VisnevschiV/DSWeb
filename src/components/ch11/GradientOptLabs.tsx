@@ -637,6 +637,7 @@ function projectL1Diamond(w1: number, w2: number, r: number): [number, number] {
 
 export function SubgradientAndProjectedGdLab() {
   const [tab, setTab] = useState<'subgrad' | 'pgd'>('subgrad');
+  const [subFn, setSubFn] = useState<'abs' | 'relu'>('abs');
 
   // Subgradient state
   const [slopeG, setSlopeG] = useState<number>(0.4);
@@ -646,12 +647,19 @@ export function SubgradientAndProjectedGdLab() {
   const [constraint, setConstraint] = useState<'l2' | 'l1'>('l1');
   const [pgdStep, setPgdStep] = useState<number>(4);
 
+  const evalSubFn = (z: number) => (subFn === 'abs' ? Math.abs(z) : Math.max(0, z));
   const isValidSubgrad =
-    evalX > 0.05
-      ? Math.abs(slopeG - 1) < 0.06
-      : evalX < -0.05
-        ? Math.abs(slopeG + 1) < 0.06
-        : Math.abs(slopeG) <= 1.001;
+    subFn === 'abs'
+      ? evalX > 0.05
+        ? Math.abs(slopeG - 1) < 0.06
+        : evalX < -0.05
+          ? Math.abs(slopeG + 1) < 0.06
+          : Math.abs(slopeG) <= 1.001
+      : evalX > 0.05
+        ? Math.abs(slopeG - 1) < 0.06
+        : evalX < -0.05
+          ? Math.abs(slopeG) < 0.06
+          : slopeG >= -0.001 && slopeG <= 1.001;
 
   // PGD trajectory on f(w) = 0.5*((w1 - 2.3)^2 + 1.8*(w2 - 1.1)^2), constrained to ||w|| <= 1.3
   const R = 1.3;
@@ -721,46 +729,74 @@ export function SubgradientAndProjectedGdLab() {
                 w
               </text>
               <text x={sX(0) + 6} y={22} fill="var(--text-muted)" fontSize="9.5" fontFamily="var(--font-mono)">
-                f(w) = |w|
+                {subFn === 'abs' ? 'f(z) = |z| (Slide 19)' : 'f(z) = max(z, 0) (Slide 20)'}
               </text>
 
-              {/* Valid subdifferential cone fan at w = 0 */}
+              {/* Valid subdifferential cone fan at z = 0 */}
               {Math.abs(evalX) < 0.05 && (
                 <polygon
-                  points={`${sX(-2.4)},${sY(2.4)} ${sX(0)},${sY(0)} ${sX(2.4)},${sY(2.4)} ${sX(2.4)},${sY(-0.5)} ${sX(-2.4)},${sY(-0.5)}`}
+                  points={
+                    subFn === 'abs'
+                      ? `${sX(-2.4)},${sY(2.4)} ${sX(0)},${sY(0)} ${sX(2.4)},${sY(2.4)} ${sX(2.4)},${sY(-0.5)} ${sX(-2.4)},${sY(-0.5)}`
+                      : `${sX(-2.4)},${sY(0)} ${sX(0)},${sY(0)} ${sX(2.4)},${sY(2.4)} ${sX(2.4)},${sY(-0.5)} ${sX(-2.4)},${sY(-0.5)}`
+                  }
                   fill="var(--gn-green)"
                   fillOpacity={0.07}
                 />
               )}
 
-              {/* f(w) = |w| */}
+              {/* f(z) */}
               <polyline
-                points={`${sX(-2.4)},${sY(2.4)} ${sX(0)},${sY(0)} ${sX(2.4)},${sY(2.4)}`}
+                points={`${sX(-2.4)},${sY(evalSubFn(-2.4))} ${sX(0)},${sY(0)} ${sX(2.4)},${sY(evalSubFn(2.4))}`}
                 fill="none"
                 stroke="var(--gn-blue)"
                 strokeWidth={2.5}
               />
 
-              {/* Candidate linear under-estimator y = |evalX| + g*(w - evalX) */}
+              {/* Candidate linear under-estimator y = f(evalX) + g*(z - evalX) */}
               <line
                 x1={sX(-2.4)}
-                y1={sY(Math.abs(evalX) + slopeG * (-2.4 - evalX))}
+                y1={sY(evalSubFn(evalX) + slopeG * (-2.4 - evalX))}
                 x2={sX(2.4)}
-                y2={sY(Math.abs(evalX) + slopeG * (2.4 - evalX))}
+                y2={sY(evalSubFn(evalX) + slopeG * (2.4 - evalX))}
                 stroke={isValidSubgrad ? 'var(--gn-green)' : 'var(--gn-red)'}
                 strokeWidth={2.2}
                 strokeDasharray="5 3"
               />
 
-              {/* Point (evalX, |evalX|) */}
-              <circle cx={sX(evalX)} cy={sY(Math.abs(evalX))} r={4.5} fill={isValidSubgrad ? 'var(--gn-green)' : 'var(--gn-red)'} />
+              {/* Point (evalX, f(evalX)) */}
+              <circle cx={sX(evalX)} cy={sY(evalSubFn(evalX))} r={4.5} fill={isValidSubgrad ? 'var(--gn-green)' : 'var(--gn-red)'} />
             </svg>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            <div className="gn-btn-row">
+              <button
+                type="button"
+                className={`gn-link-btn ${subFn === 'abs' ? 'active' : ''}`}
+                onClick={() => {
+                  setSubFn('abs');
+                  setEvalX(0);
+                  setSlopeG(0.4);
+                }}
+              >
+                Slide 19: |z|
+              </button>
+              <button
+                type="button"
+                className={`gn-link-btn ${subFn === 'relu' ? 'active' : ''}`}
+                onClick={() => {
+                  setSubFn('relu');
+                  setEvalX(0);
+                  setSlopeG(0.5);
+                }}
+              >
+                Slide 20: max(z, 0)
+              </button>
+            </div>
             <div className="gn-controls-quiet">
               <label className="gn-slider-row">
-                <span>Point w₀</span>
+                <span>Point z₀</span>
                 <input
                   type="range"
                   min={-1.5}
@@ -771,10 +807,10 @@ export function SubgradientAndProjectedGdLab() {
                     const v = Number(e.target.value);
                     setEvalX(v);
                     if (v > 0) setSlopeG(1);
-                    else if (v < 0) setSlopeG(-1);
+                    else if (v < 0) setSlopeG(subFn === 'abs' ? -1 : 0);
                   }}
                 />
-                <span className="gn-slider-val">w₀ = {evalX.toFixed(1)}</span>
+                <span className="gn-slider-val">z₀ = {evalX.toFixed(1)}</span>
               </label>
               <label className="gn-slider-row">
                 <span>Slope g</span>
@@ -795,22 +831,26 @@ export function SubgradientAndProjectedGdLab() {
                 <strong>Valid subgradient?</strong>{' '}
                 {isValidSubgrad ? (
                   <span className="gn-green">
-                    <strong>YES!</strong> Line stays ≤ |w| everywhere globally.
+                    <strong>YES!</strong> Line stays ≤ f(z) everywhere globally.
                   </span>
                 ) : (
                   <span className="gn-red">
-                    <strong>NO!</strong> Line crosses ABOVE |w| (violates global under-estimator).
+                    <strong>NO!</strong> Line crosses ABOVE f(z) (violates global under-estimator).
                   </span>
                 )}
               </div>
               <div>
-                Subdifferential at w₀ = {evalX.toFixed(1)}:{' '}
+                Subdifferential at z₀ = {evalX.toFixed(1)}:{' '}
                 <strong>
                   {Math.abs(evalX) < 0.05
-                    ? '∂|0| = [−1, +1] (infinitely many valid slopes!)'
+                    ? subFn === 'abs'
+                      ? 'g(0) ∈ [−1, +1] (Slide 19)'
+                      : 'g(0) ∈ [0, +1] (Slide 20)'
                     : evalX > 0
-                      ? '∂|w₀| = {+1} (unique derivative)'
-                      : '∂|w₀| = {−1} (unique derivative)'}
+                      ? 'unique derivative g = +1'
+                      : subFn === 'abs'
+                        ? 'unique derivative g = −1'
+                        : 'unique derivative g = 0'}
                 </strong>
               </div>
             </div>
@@ -983,10 +1023,15 @@ export function SubgradientAndProjectedGdLab() {
 
 /* ══════════════════════════════════════════════════════════════════
    LAB 4: Second-Order Method — Newton's Method vs. Gradient Descent
+   Includes Slides 25–26 exact example: f(x) = x³ − 9x (tangent g(x) vs Taylor r(x))
    ══════════════════════════════════════════════════════════════════ */
-type NewtonMode = 'nonquad' | 'quad';
+type NewtonMode = 'cubic' | 'nonquad' | 'quad';
 
 function evalF(x: number, mode: NewtonMode): { f: number; df: number; ddf: number } {
+  if (mode === 'cubic') {
+    // Official Slides 25–26 example: f(x) = x^3 - 9x (local min at +sqrt(3) ≈ 1.732, local max at -sqrt(3))
+    return { f: x * x * x - 9 * x, df: 3 * x * x - 9, ddf: 6 * x };
+  }
   if (mode === 'quad') {
     const u = x - 1.0;
     return { f: 0.45 * u * u + 0.3, df: 0.9 * u, ddf: 0.9 };
@@ -1001,35 +1046,37 @@ function evalF(x: number, mode: NewtonMode): { f: number; df: number; ddf: numbe
 }
 
 export function NewtonVsGdLab() {
-  const [mode, setMode] = useState<NewtonMode>('nonquad');
-  const [stepIdx, setStepIdx] = useState<number>(1);
-  const startX = -2.2;
+  const [mode, setMode] = useState<NewtonMode>('cubic');
+  const [stepIdx, setStepIdx] = useState<number>(0);
+  const startX = mode === 'cubic' ? 3.2 : -2.2;
 
   const { newtonXs, gdXs, xStar } = useMemo(() => {
     const nXs: number[] = [startX];
     let xn = startX;
     for (let i = 0; i < 6; i++) {
       const { df, ddf } = evalF(xn, mode);
-      xn = xn - df / ddf;
+      xn = Math.abs(ddf) > 1e-6 ? xn - df / ddf : xn;
       nXs.push(xn);
     }
-    // Exact optimum via 20 Newton steps
-    let opt = startX;
-    for (let i = 0; i < 20; i++) {
-      const { df, ddf } = evalF(opt, mode);
-      opt = opt - df / ddf;
-    }
+    const opt = mode === 'cubic' ? Math.sqrt(3) : (() => {
+      let o = startX;
+      for (let i = 0; i < 20; i++) {
+        const { df, ddf } = evalF(o, mode);
+        o = o - df / ddf;
+      }
+      return o;
+    })();
 
     const gXs: number[] = [startX];
     let xg = startX;
-    const gdEta = mode === 'quad' ? 0.35 : 0.32;
+    const gdEta = mode === 'cubic' ? 0.04 : mode === 'quad' ? 0.35 : 0.32;
     for (let i = 0; i < 6; i++) {
       const { df } = evalF(xg, mode);
       xg = xg - gdEta * df;
       gXs.push(xg);
     }
     return { newtonXs: nXs, gdXs: gXs, xStar: opt };
-  }, [mode]);
+  }, [mode, startX]);
 
   const xCur = newtonXs[Math.min(stepIdx, newtonXs.length - 2)];
   const xNext = newtonXs[Math.min(stepIdx + 1, newtonXs.length - 1)];
@@ -1037,25 +1084,35 @@ export function NewtonVsGdLab() {
 
   const W = 310;
   const H = 225;
-  const xMin = -2.8;
-  const xMax = 2.8;
-  const yMin = 0;
-  const yMax = 5.0;
+  const xMin = mode === 'cubic' ? -0.4 : -2.8;
+  const xMax = mode === 'cubic' ? 3.8 : 2.8;
+  const yMin = mode === 'cubic' ? -14 : 0;
+  const yMax = mode === 'cubic' ? 14 : 5.0;
   const sx = (x: number) => 28 + ((x - xMin) / (xMax - xMin)) * (W - 42);
   const sy = (y: number) => H - 26 - ((y - yMin) / (yMax - yMin)) * (H - 40);
 
   const curvePts = Array.from({ length: 80 }, (_, i) => {
     const x = xMin + (i / 79) * (xMax - xMin);
     const y = evalF(x, mode).f;
-    return `${i === 0 ? 'M' : 'L'} ${sx(x).toFixed(1)} ${sy(Math.min(yMax, y)).toFixed(1)}`;
+    return `${i === 0 ? 'M' : 'L'} ${sx(x).toFixed(1)} ${sy(Math.max(yMin, Math.min(yMax, y))).toFixed(1)}`;
   }).join(' ');
 
-  // Local quadratic Taylor approximation q(x) at xCur
+  // Local linear tangent g(x) (GD approximation, Slide 25)
+  const tanPts = Array.from({ length: 60 }, (_, i) => {
+    const x = xMin + (i / 59) * (xMax - xMin);
+    const g = fCur + dfCur * (x - xCur);
+    if (g > yMax + 0.5 || g < yMin - 0.5) return null;
+    return `${sx(x).toFixed(1)},${sy(Math.max(yMin, Math.min(yMax, g))).toFixed(1)}`;
+  })
+    .filter(Boolean)
+    .join(' ');
+
+  // Local quadratic Taylor approximation r(x) at xCur (Slide 25)
   const quadPts = Array.from({ length: 80 }, (_, i) => {
     const x = xMin + (i / 79) * (xMax - xMin);
     const q = fCur + dfCur * (x - xCur) + 0.5 * ddfCur * (x - xCur) * (x - xCur);
-    if (q > yMax + 0.2 || q < -0.5) return null;
-    return `${sx(x).toFixed(1)},${sy(Math.max(yMin, q)).toFixed(1)}`;
+    if (q > yMax + 0.5 || q < yMin - 0.5) return null;
+    return `${sx(x).toFixed(1)},${sy(Math.max(yMin, Math.min(yMax, q))).toFixed(1)}`;
   })
     .filter(Boolean)
     .join(' ');
@@ -1064,37 +1121,45 @@ export function NewtonVsGdLab() {
     <div className="gn-lab">
       <div className="gn-lab-head">
         <span className="gn-lab-title">
-          Interactive · Newton&apos;s Method (local parabola jump) vs. Gradient Descent
+          Interactive · Newton&apos;s Method (local parabola r(x)) vs. Gradient Descent (tangent g(x))
         </span>
         <div className="gn-btn-row">
           <button
             type="button"
-            className="gn-link-btn"
-            style={{ fontWeight: mode === 'nonquad' ? 700 : 400 }}
+            className={`gn-link-btn ${mode === 'cubic' ? 'active' : ''}`}
+            onClick={() => {
+              setMode('cubic');
+              setStepIdx(0);
+            }}
+          >
+            Slide 25: x³ − 9x
+          </button>
+          <button
+            type="button"
+            className={`gn-link-btn ${mode === 'nonquad' ? 'active' : ''}`}
             onClick={() => {
               setMode('nonquad');
               setStepIdx(0);
             }}
           >
-            Non-quadratic convex f(x)
+            Convex non-quadratic
           </button>
           <button
             type="button"
-            className="gn-link-btn"
-            style={{ fontWeight: mode === 'quad' ? 700 : 400 }}
+            className={`gn-link-btn ${mode === 'quad' ? 'active' : ''}`}
             onClick={() => {
               setMode('quad');
               setStepIdx(0);
             }}
           >
-            Pure quadratic (1-step exact!)
+            Pure quadratic (1-step!)
           </button>
         </div>
       </div>
 
       <div className="gn-plots-grid" style={{ alignItems: 'center', gap: '1.25rem' }}>
         <div className="gn-plot-frame">
-          <svg viewBox={`0 0 ${W} ${H}`} style={{ cursor: 'default' }} role="img" aria-label="Newton quadratic approximation">
+          <svg viewBox={`0 0 ${W} ${H}`} style={{ cursor: 'default' }} role="img" aria-label="Newton quadratic approximation vs linear tangent">
             {/* Axes */}
             <line x1={28} y1={H - 26} x2={W - 14} y2={H - 26} stroke="var(--border-strong)" />
             <line x1={28} y1={14} x2={28} y2={H - 26} stroke="var(--border-strong)" />
@@ -1105,22 +1170,31 @@ export function NewtonVsGdLab() {
               f(x)
             </text>
 
-            {/* True convex function f(x) */}
+            {/* True function f(x) */}
             <path d={curvePts} fill="none" stroke="var(--gn-blue)" strokeWidth={2.5} />
 
-            {/* Local quadratic Taylor model q(x) */}
+            {/* Linear tangent line g(x) (GD) */}
+            <polyline
+              points={tanPts}
+              fill="none"
+              stroke="var(--amber)"
+              strokeWidth={1.6}
+              strokeDasharray="2 2"
+            />
+
+            {/* Local quadratic Taylor model r(x) (Newton) */}
             <polyline
               points={quadPts}
               fill="none"
               stroke="var(--gn-green)"
-              strokeWidth={2}
+              strokeWidth={2.1}
               strokeDasharray="5 3"
             />
 
             {/* Vertical drop from parabola vertex xNext */}
             <line
               x1={sx(xNext)}
-              y1={sy(Math.min(yMax, evalF(xNext, mode).f))}
+              y1={sy(Math.max(yMin, Math.min(yMax, evalF(xNext, mode).f)))}
               x2={sx(xNext)}
               y2={H - 26}
               stroke="var(--gn-green)"
@@ -1129,13 +1203,13 @@ export function NewtonVsGdLab() {
             />
 
             {/* Current xCur (red) and Newton jump xNext (green) */}
-            <circle cx={sx(xCur)} cy={sy(Math.min(yMax, fCur))} r={4.8} fill="var(--gn-red)" />
-            <text x={sx(xCur) - 8} y={sy(Math.min(yMax, fCur)) - 8} fill="var(--gn-red)" fontSize="9" fontWeight={700} fontFamily="var(--font-mono)">
+            <circle cx={sx(xCur)} cy={sy(Math.max(yMin, Math.min(yMax, fCur)))} r={4.8} fill="var(--gn-red)" />
+            <text x={sx(xCur) - 8} y={sy(Math.max(yMin, Math.min(yMax, fCur))) - 8} fill="var(--gn-red)" fontSize="9" fontWeight={700} fontFamily="var(--font-mono)">
               x⁽{stepIdx}⁾
             </text>
 
-            <circle cx={sx(xNext)} cy={sy(Math.min(yMax, evalF(xNext, mode).f))} r={4.8} fill="var(--gn-green)" />
-            <text x={sx(xNext) + 6} y={sy(Math.min(yMax, evalF(xNext, mode).f)) - 6} fill="var(--gn-green)" fontSize="9" fontWeight={700} fontFamily="var(--font-mono)">
+            <circle cx={sx(xNext)} cy={sy(Math.max(yMin, Math.min(yMax, evalF(xNext, mode).f)))} r={4.8} fill="var(--gn-green)" />
+            <text x={sx(xNext) + 6} y={sy(Math.max(yMin, Math.min(yMax, evalF(xNext, mode).f))) - 6} fill="var(--gn-green)" fontSize="9" fontWeight={700} fontFamily="var(--font-mono)">
               x⁽{stepIdx + 1}⁾
             </text>
 
@@ -1146,14 +1220,18 @@ export function NewtonVsGdLab() {
             </text>
 
             {/* Legend */}
-            <g transform="translate(36, 36)">
+            <g transform="translate(36, 26)">
               <line x1={0} y1={0} x2={14} y2={0} stroke="var(--gn-blue)" strokeWidth={2.4} />
-              <text x={18} y={3} fill="var(--text-secondary)" fontSize="8.5" fontFamily="var(--font-mono)">
+              <text x={18} y={3} fill="var(--text-secondary)" fontSize="8.3" fontFamily="var(--font-mono)">
                 True f(x)
               </text>
-              <line x1={0} y1={13} x2={14} y2={13} stroke="var(--gn-green)" strokeDasharray="4 2" strokeWidth={2} />
-              <text x={18} y={16} fill="var(--text-secondary)" fontSize="8.5" fontFamily="var(--font-mono)">
-                Quadratic Taylor fit at x⁽{stepIdx}⁾
+              <line x1={0} y1={11} x2={14} y2={11} stroke="var(--amber)" strokeDasharray="2 2" strokeWidth={1.7} />
+              <text x={18} y={14} fill="var(--text-secondary)" fontSize="8.3" fontFamily="var(--font-mono)">
+                Linear tangent g(x) (GD)
+              </text>
+              <line x1={0} y1={22} x2={14} y2={22} stroke="var(--gn-green)" strokeDasharray="4 2" strokeWidth={2} />
+              <text x={18} y={25} fill="var(--text-secondary)" fontSize="8.3" fontFamily="var(--font-mono)">
+                Quadratic r(x) (Newton)
               </text>
             </g>
           </svg>

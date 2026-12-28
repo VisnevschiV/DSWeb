@@ -99,6 +99,37 @@ export function Chapter08() {
         </div>
       </header>
 
+      {/* ── 3-Second Visual Scan: Pearson Correlation vs. Mutual Information ── */}
+      <div style={{ overflowX: 'auto', marginBottom: '1rem' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', lineHeight: 1.48, background: 'var(--surface)', border: '1px solid var(--gn-rule)' }}>
+          <thead>
+            <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              <th style={{ padding: '0.45rem 0.55rem' }}>Filter score</th>
+              <th style={{ padding: '0.45rem 0.55rem' }}>What pattern it catches</th>
+              <th style={{ padding: '0.45rem 0.55rem' }}>Range</th>
+              <th style={{ padding: '0.45rem 0.55rem' }}>On U-shape / X-shape</th>
+              <th style={{ padding: '0.45rem 0.55rem' }}>Exam trap</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-blue">Pearson Correlation</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}><strong>Straight-line trends ONLY</strong></td>
+              <td style={{ padding: '0.45rem 0.55rem' }}><MathFormula tex="[-1, +1]" /></td>
+              <td style={{ padding: '0.45rem 0.55rem' }} className="gn-red"><strong>0 (fooled!)</strong></td>
+              <td style={{ padding: '0.45rem 0.55rem', color: 'var(--amber)' }}><strong>corr = 0 does NOT mean independent!</strong></td>
+            </tr>
+            <tr>
+              <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-green">Mutual Information <MathFormula tex="I(X,Y)" /></td>
+              <td style={{ padding: '0.45rem 0.55rem' }}><strong>ANY dependency</strong> (straight OR curved!)</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}><MathFormula tex="\ge 0" /></td>
+              <td style={{ padding: '0.45rem 0.55rem' }} className="gn-green"><strong>&gt; 0 (catches it!)</strong></td>
+              <td style={{ padding: '0.45rem 0.55rem', color: 'var(--amber)' }}>Bin continuous columns first; I = 0 ⇔ truly independent!</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       {/* ═══════════════════════════════════════════════════════════
           1. THE PROBLEM, PREMISE & WHY WE NEED IT
           ═══════════════════════════════════════════════════════════ */}
@@ -272,12 +303,12 @@ export function Chapter08() {
               />
             </div>
             <p className="gn-note">
-              Measures how much knowing feature <MathFormula tex="X" /> tells you about target{' '}
-              <MathFormula tex="Y" />. If independent, <MathFormula tex="p(x,y)=p(x)p(y) \implies \log(1)=0 \implies I(X,Y)=0" />.
-              Compute <MathFormula tex="I(X_j, Y)" /> for every feature to <strong>rank</strong> them,
-              and pick the top-<MathFormula tex="k" /> cut-off using <strong>cross-validation</strong>.
-              For continuous variables, <strong>discretise</strong> (bin) their domains first and estimate
-              probabilities as empirical fractions on the training set.
+              <strong>Plain English:</strong> <MathFormula tex="I(X, Y)" /> asks &ldquo;how much less
+              surprised am I about <MathFormula tex="Y" /> once you tell me <MathFormula tex="X" />?&rdquo;
+              If <MathFormula tex="X" /> and <MathFormula tex="Y" /> have nothing to do with each other,{' '}
+              <MathFormula tex="p(x,y) = p(x)p(y) \Rightarrow \log(1) = 0 \Rightarrow I(X,Y) = 0" />. You
+              score every column, sort them from best to worst, and pick how many top columns to keep with
+              cross-validation. (If a column is continuous numbers, bucket it into bins first!)
             </p>
             <MutualInfoCalculatorLab />
           </div>
@@ -297,11 +328,12 @@ export function Chapter08() {
               />
             </div>
             <p className="gn-note">
-              Pearson correlation normalises covariance to <MathFormula tex="[-1, +1]" />, removing unit
-              scale — <strong className="gn-red">but it only detects linear trends!</strong>{' '}
-              <strong>Independent ⇒ Uncorrelated (<MathFormula tex="\text{corr}=0" />), yet the converse is FALSE</strong>{' '}
-              (click <strong>X-shape</strong> or <strong>U-shape</strong> below to see Pearson fooled
-              while Mutual Information catches the relationship):
+              Pearson correlation rescales covariance into a clean <MathFormula tex="[-1, +1]" /> score
+              (so units like metres vs. km don&rsquo;t matter) —{' '}
+              <strong className="gn-red">but it ONLY sees straight-line trends!</strong>{' '}
+              <strong>Independent ⇒ Correlation is 0, but Correlation = 0 does NOT mean independent!</strong>{' '}
+              Click <strong>X-shape</strong> or <strong>U-shape</strong> below: Pearson gets completely fooled
+              (0.00), while Mutual Information catches the real pattern immediately:
             </p>
             <CorrVsMutualInfoLab />
           </div>

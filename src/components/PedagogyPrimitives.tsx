@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, Flag, HelpCircle, RotateCcw } from 'lucide-react';
+import { BookOpen, CheckCircle2, Flag, HelpCircle, RotateCcw } from 'lucide-react';
 import { useStudy } from '../context/StudyContext';
 import { CHAPTER_PEDAGOGY, type ChapterPedagogy, type GuidedExerciseSpec, type WorkedExampleSpec } from '../data/chapterMetadata';
 import { FORMULA_LIBRARY } from '../data/formulaLibrary';
@@ -548,15 +548,15 @@ export function ChapterFrame({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.15rem' }}>
-      {/* ── A. CHAPTER OVERVIEW + B. BIG PICTURE PIPELINE ── */}
-      <section className="gn-sheet" style={{ padding: '1.35rem 1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.8rem' }}>
-          <div>
+      {/* ── A. PLAIN-ENGLISH CHAPTER BRIEFING (Easy to follow!) ── */}
+      <section className="gn-sheet" style={{ padding: '1.25rem 1.45rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.7rem' }}>
+          <div style={{ flex: '1 1 320px' }}>
             <div style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--gn-blue)' }}>
-              Chapter {chapterId} · {mode.toUpperCase()} MODE
+              Chapter {chapterId} · {mode.toUpperCase()} MODE · In Plain Words
             </div>
-            <p className="gn-note" style={{ margin: '0.2rem 0 0', fontSize: '0.94rem', color: 'var(--text)' }}>
-              <strong>What you’ll master:</strong> {meta.teaches}
+            <p className="gn-note" style={{ margin: '0.3rem 0 0', fontSize: '1.01rem', color: 'var(--text)', lineHeight: 1.55, fontWeight: 500 }}>
+              {meta.plainSummary ?? meta.teaches}
             </p>
           </div>
           <div className="gn-btn-row">
@@ -578,80 +578,138 @@ export function ChapterFrame({
           </div>
         </div>
 
-        {/* Compact 1-screen orientation grid */}
+        {/* Step-by-step story roadmap so you never get lost */}
+        {meta.storySteps && meta.storySteps.length > 0 && (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
+              gap: '0.5rem',
+              marginBottom: '0.75rem',
+            }}
+          >
+            {meta.storySteps.map((step, idx) => (
+              <div
+                key={idx}
+                className="gn-readout"
+                style={{
+                  fontFamily: 'inherit',
+                  fontSize: '0.84rem',
+                  lineHeight: 1.45,
+                  borderLeft: '3px solid var(--gn-blue)',
+                  padding: '0.45rem 0.65rem',
+                }}
+              >
+                <span style={{ fontWeight: 800, color: 'var(--gn-blue)', marginRight: '0.35rem' }}>
+                  {idx + 1}.
+                </span>
+                {step}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Scary lecture words → Plain English translator */}
+        {meta.jargonDecoder && meta.jargonDecoder.length > 0 && (
+          <div
+            style={{
+              padding: '0.6rem 0.75rem',
+              borderRadius: 8,
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--gn-rule)',
+              marginBottom: '0.75rem',
+              fontSize: '0.84rem',
+              lineHeight: 1.5,
+            }}
+          >
+            <div style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--gn-green)', marginBottom: '0.35rem' }}>
+              Fancy word → What it actually means
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.35rem 0.9rem' }}>
+              {meta.jargonDecoder.map((item) => (
+                <div key={item.term}>
+                  <strong>{item.term}</strong> = {item.plain}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Quick concrete example + why it matters */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-            gap: '0.65rem',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gap: '0.55rem',
             fontSize: '0.84rem',
-            marginBottom: '0.85rem',
+            marginBottom: '0.6rem',
           }}
         >
           <div className="gn-readout" style={{ fontFamily: 'inherit', lineHeight: 1.5 }}>
-            <strong className="gn-blue">Why you need it:</strong> {meta.whyNeed}
+            <strong className="gn-green">Quick example:</strong> {meta.concretePreview}
           </div>
           <div className="gn-readout" style={{ fontFamily: 'inherit', lineHeight: 1.5 }}>
-            <strong style={{ color: 'var(--violet)' }}>Depends on → Feeds into:</strong>{' '}
-            {meta.dependsOn} <ArrowRight size={12} style={{ verticalAlign: 'middle' }} /> {meta.appearsLater}
-          </div>
-          <div className="gn-readout" style={{ fontFamily: 'inherit', lineHeight: 1.5 }}>
-            <strong className="gn-green">Concrete preview:</strong> {meta.concretePreview}
+            <strong className="gn-blue">Why care for the exam:</strong> {meta.whyNeed}
           </div>
         </div>
 
-        {/* B. ML Pipeline Visual Highlight */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.32rem', marginBottom: '0.75rem' }}>
-          <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-muted)', marginRight: '0.25rem' }}>
-            PIPELINE:
-          </span>
-          {pipeline.map((stage, idx) => {
-            const active = meta.pipelineStages.includes(stage);
-            return (
-              <span key={stage} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-                <span
-                  style={{
-                    fontSize: '0.75rem',
-                    fontWeight: active ? 700 : 500,
-                    padding: '0.18rem 0.52rem',
-                    borderRadius: 99,
-                    border: `1px solid ${active ? 'var(--gn-blue)' : 'var(--gn-rule)'}`,
-                    background: active ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                    color: active ? 'var(--gn-blue)' : 'var(--text-muted)',
-                  }}
-                >
-                  {stage}
-                </span>
-                {idx < pipeline.length - 1 && (
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>→</span>
-                )}
+        {/* Collapsible Pipeline & Color Legend so the top stays clean and uncluttered */}
+        <details style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', borderTop: '1px solid var(--gn-rule)', paddingTop: '0.45rem' }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 600, color: 'var(--text-muted)' }}>
+            Where this fits in the course ({meta.dependsOn} → {meta.appearsLater}) &amp; Color key
+          </summary>
+          <div style={{ marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.3rem' }}>
+              <span style={{ fontWeight: 700, color: 'var(--text-muted)', marginRight: '0.2rem' }}>
+                ML FLOW:
               </span>
-            );
-          })}
-        </div>
-
-        {/* Consistent 5-colour key (always text-labelled for accessibility!) */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem', fontSize: '0.75rem', color: 'var(--text-secondary)', borderTop: '1px solid var(--gn-rule)', paddingTop: '0.55rem' }}>
-          <span><strong className="gn-blue">Blue</strong> = Data / Inputs</span>
-          <span><strong className="gn-green">Green</strong> = Predictions / Optima</span>
-          <span><strong className="gn-red">Red</strong> = Errors / Residuals</span>
-          <span><strong style={{ color: 'var(--violet)' }}>Purple</strong> = Parameters</span>
-          <span><strong style={{ color: 'var(--amber)' }}>Orange</strong> = Assumptions / Traps</span>
-        </div>
+              {pipeline.map((stage, idx) => {
+                const active = meta.pipelineStages.includes(stage);
+                return (
+                  <span key={stage} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.28rem' }}>
+                    <span
+                      style={{
+                        fontSize: '0.74rem',
+                        fontWeight: active ? 700 : 500,
+                        padding: '0.14rem 0.46rem',
+                        borderRadius: 99,
+                        border: `1px solid ${active ? 'var(--gn-blue)' : 'var(--gn-rule)'}`,
+                        background: active ? 'var(--accent-soft)' : 'var(--bg-subtle)',
+                        color: active ? 'var(--gn-blue)' : 'var(--text-muted)',
+                      }}
+                    >
+                      {stage}
+                    </span>
+                    {idx < pipeline.length - 1 && (
+                      <span style={{ color: 'var(--text-muted)' }}>→</span>
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.65rem' }}>
+              <span><strong className="gn-blue">Blue</strong> = Your data / inputs</span>
+              <span><strong className="gn-green">Green</strong> = Predictions / best answer</span>
+              <span><strong className="gn-red">Red</strong> = Mistakes / errors</span>
+              <span><strong style={{ color: 'var(--violet)' }}>Purple</strong> = Settings / weights</span>
+              <span><strong style={{ color: 'var(--amber)' }}>Orange</strong> = Exam traps / rules</span>
+            </div>
+          </div>
+        </details>
 
         {meta.materialNote && (
           <div
             style={{
-              marginTop: '0.65rem',
-              padding: '0.45rem 0.65rem',
+              marginTop: '0.6rem',
+              padding: '0.42rem 0.65rem',
               borderRadius: 7,
               background: 'var(--amber-soft)',
               border: '1px solid var(--amber-border)',
-              fontSize: '0.8rem',
+              fontSize: '0.79rem',
               color: 'var(--amber)',
             }}
           >
-            <strong>Source transparency:</strong> {meta.materialNote}
+            <strong>Note:</strong> {meta.materialNote}
           </div>
         )}
       </section>
@@ -720,15 +778,15 @@ export function ChapterFrame({
       {(mode === 'learn' || mode === 'revise') && meta.decisionTable.length > 0 && (
         <section className="gn-sheet" style={{ padding: '1.35rem 1.5rem' }}>
           <h2 className="gn-section-heading" style={{ marginBottom: '0.8rem' }}>
-            “If You See This, Do This” · Exam Decision Guide
+            Exam Cheat Guide: If You See This → Do This
           </h2>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem', lineHeight: 1.48 }}>
               <thead>
                 <tr style={{ borderBottom: '2px solid var(--border-strong)', textAlign: 'left' }}>
-                  <th style={{ padding: '0.45rem 0.55rem' }}>If the exam asks…</th>
-                  <th style={{ padding: '0.45rem 0.55rem' }}>Do this step-by-step</th>
-                  <th style={{ padding: '0.45rem 0.55rem' }}>Watch out for (trap)</th>
+                  <th style={{ padding: '0.45rem 0.55rem' }}>If the question asks…</th>
+                  <th style={{ padding: '0.45rem 0.55rem' }}>Just do this</th>
+                  <th style={{ padding: '0.45rem 0.55rem' }}>Common trap to avoid</th>
                 </tr>
               </thead>
               <tbody>
@@ -750,7 +808,7 @@ export function ChapterFrame({
         <section className="gn-sheet" style={{ padding: '1.35rem 1.5rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '0.8rem' }}>
             <h2 className="gn-section-heading" style={{ margin: 0 }}>
-              End-of-Chapter Summary &amp; Self-Status
+              Quick Wrap-Up &amp; Check-Off
             </h2>
             <div className="gn-btn-row">
               <button
@@ -759,7 +817,7 @@ export function ChapterFrame({
                 onClick={() => setChapterStatus(chapterId, 'theory')}
               >
                 <CheckCircle2 size={13} style={{ marginRight: 4 }} />
-                I understand the theory
+                Makes sense to me
               </button>
               <button
                 type="button"
@@ -768,30 +826,30 @@ export function ChapterFrame({
                 onClick={() => setChapterStatus(chapterId, 'needs_revision')}
               >
                 <Flag size={13} style={{ marginRight: 4 }} />
-                Flag: Needs revision
+                Come back to this later
               </button>
             </div>
           </div>
 
           <div className="gn-matrix-block">
             <div className="gn-matrix-line">
-              <span className="gn-matrix-tag gn-green">Must remember</span>
+              <span className="gn-matrix-tag gn-green">Main takeaway</span>
               <div>{meta.summary.mustRemember}</div>
             </div>
             <div className="gn-matrix-line">
-              <span className="gn-matrix-tag gn-blue">Calculate by hand</span>
+              <span className="gn-matrix-tag gn-blue">Do by hand</span>
               <div>{meta.summary.byHand}</div>
             </div>
             <div className="gn-matrix-line">
-              <span className="gn-matrix-tag" style={{ color: 'var(--violet)' }}>Conceptual core</span>
+              <span className="gn-matrix-tag" style={{ color: 'var(--violet)' }}>The &ldquo;why&rdquo;</span>
               <div>{meta.summary.conceptual}</div>
             </div>
             <div className="gn-matrix-line">
-              <span className="gn-matrix-tag" style={{ color: 'var(--amber)' }}>Course proofs</span>
+              <span className="gn-matrix-tag" style={{ color: 'var(--amber)' }}>Proofs to know</span>
               <div>{meta.summary.derivations}</div>
             </div>
             <div className="gn-matrix-line">
-              <span className="gn-matrix-tag">Next chapter</span>
+              <span className="gn-matrix-tag">Up next</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
                 <span>{meta.summary.nextConnection}</span>
                 {chapterId < 18 && (
@@ -813,11 +871,10 @@ export function ChapterFrame({
       {(mode === 'learn' || mode === 'practise') && meta.exercises.length > 0 && (
         <section className="gn-sheet" style={{ padding: '1.35rem 1.5rem' }}>
           <h2 className="gn-section-heading" style={{ marginBottom: '0.4rem' }}>
-            Interactive Exam Assessment · Chapter {chapterId} (Levels 0–5 Help)
+            Practice Questions · Chapter {chapterId} (Step-by-Step Hints)
           </h2>
           <p className="gn-note" style={{ marginBottom: '0.9rem' }}>
-            Try each exercise solo first. Revealing Level 5 never counts as &ldquo;independent&rdquo; — your
-            personal dashboard tracks honest performance so you know exactly what to revise.
+            Try solving it yourself first. Stuck? Reveal one small hint at a time (L1 → L5) instead of jumping straight to the answer.
           </p>
           <GuidedExerciseList chapterId={chapterId} exercises={meta.exercises} />
         </section>

@@ -206,6 +206,46 @@ export function Chapter02() {
         </div>
       </header>
 
+      {/* ── 3-Second Visual Math Cheat Table (All 3 Pillars at a Glance) ── */}
+      <div style={{ overflowX: 'auto', marginBottom: '1.1rem' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', lineHeight: 1.48, background: 'var(--surface)', border: '1px solid var(--gn-rule)' }}>
+          <thead>
+            <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              <th style={{ padding: '0.46rem 0.55rem' }}>Topic</th>
+              <th style={{ padding: '0.46rem 0.55rem' }}>Plain-English meaning</th>
+              <th style={{ padding: '0.46rem 0.55rem' }}>Key formula</th>
+              <th style={{ padding: '0.46rem 0.55rem' }}>Exam note / trap</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.46rem 0.55rem', fontWeight: 700 }} className="gn-blue">L2 vs. L2² vs. Cosine</td>
+              <td style={{ padding: '0.46rem 0.55rem' }}>L2 = ruler distance; L2² = skip √ (faster, same ranking); Cosine = angle only (ignores length)</td>
+              <td style={{ padding: '0.46rem 0.55rem' }}><MathFormula tex="\|\hat{\mathbf{x}}-\hat{\mathbf{y}}\|_2^2 = 2(1-\cos\theta)" /></td>
+              <td style={{ padding: '0.46rem 0.55rem', color: 'var(--amber)' }}>Equal ranking ONLY after normalising vectors to length 1!</td>
+            </tr>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.46rem 0.55rem', fontWeight: 700 }} className="gn-blue">Eigenvalues (PD vs. PSD)</td>
+              <td style={{ padding: '0.46rem 0.55rem' }}>All λ &gt; 0 → upward bowl &amp; invertible (PD); all λ ≥ 0 → flat spots allowed (PSD)</td>
+              <td style={{ padding: '0.46rem 0.55rem' }}><MathFormula tex="\det(A - \lambda I) = 0" /></td>
+              <td style={{ padding: '0.46rem 0.55rem', color: 'var(--amber)' }}>One λ = 0 makes matrix non-invertible! Adding +λI fixes it.</td>
+            </tr>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.46rem 0.55rem', fontWeight: 700 }} className="gn-green">Gradient &amp; Hessian</td>
+              <td style={{ padding: '0.46rem 0.55rem' }}>Gradient = uphill arrow; Hessian eigenvalues = bowl (min), hill (max), or saddle</td>
+              <td style={{ padding: '0.46rem 0.55rem' }}><MathFormula tex="\nabla_{\mathbf{x}}(\mathbf{x}^\top A\mathbf{x}) = 2A\mathbf{x}" /></td>
+              <td style={{ padding: '0.46rem 0.55rem', color: 'var(--amber)' }}>Mixed + and − eigenvalues = SADDLE point (not min!).</td>
+            </tr>
+            <tr>
+              <td style={{ padding: '0.46rem 0.55rem', fontWeight: 700 }} className="gn-green">Bayes&rsquo; Rule</td>
+              <td style={{ padding: '0.46rem 0.55rem' }}>Flip P(test + | sick) into P(sick | test +) using base rate P(sick)</td>
+              <td style={{ padding: '0.46rem 0.55rem' }}><MathFormula tex="P(D|+) = \frac{P(+|D)P(D)}{P(+)}" /></td>
+              <td style={{ padding: '0.46rem 0.55rem', color: 'var(--amber)' }}>Rare disease + false positives → P(D|+) can still be &lt; 50%!</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       {/* ═══════════════════════════════════════════════════════════
           2.1 LINEAR ALGEBRA
           ═══════════════════════════════════════════════════════════ */}

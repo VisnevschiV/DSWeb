@@ -264,25 +264,26 @@ export function Chapter10() {
 
       <div className="gn-flow">
         <section className="gn-row">
-          <div className="gn-label gn-label-blue">The big picture</div>
+          <div className="gn-label gn-label-blue">Why we need this</div>
           <div className="gn-body">
             <p className="gn-note">
-              OLS and Ridge had closed-form formulas, but most ML objectives (LASSO, Laplace absolute
-              loss, SVMs) <strong>do not</strong>. Two paths beyond closed form:
+              Plain Linear Regression and Ridge have neat one-shot formulas, so you just plug in numbers and
+              you&rsquo;re done. But LASSO, Absolute Error (<MathFormula tex="|y - \hat{y}|" />), and SVMs{' '}
+              <strong>don&rsquo;t have a one-shot formula</strong>. So we have two ways to solve them:
             </p>
             <div className="gn-matrix-block">
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-green">1. Convex solvers</span>
+                <span className="gn-matrix-tag gn-green">1. Convex solvers (Ch. 10)</span>
                 <div>
-                  Frame the ML objective as a standard <strong>convex optimisation problem</strong> (this
-                  chapter) and hand it to an existing black-box solver (guaranteed global optimum!).
+                  Rewrite the problem into a standard bowl-shaped format (like a Linear Program) and hand it
+                  to a solver — it is <strong>guaranteed</strong> to find the true global best answer!
                 </div>
               </div>
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-blue">2. Gradient methods</span>
+                <span className="gn-matrix-tag gn-blue">2. Walk downhill step-by-step (Ch. 11)</span>
                 <div>
-                  Iterative gradient descent / SGD (<strong>Chapter 11</strong>) — not black-box, since
-                  step-size hyperparameters affect performance.
+                  Use Gradient Descent / SGD — great for giant datasets, though you have to tune the step
+                  size yourself.
                 </div>
               </div>
             </div>
@@ -308,8 +309,8 @@ export function Chapter10() {
               />
             </div>
             <p className="gn-note">
-              Geometrically: the straight line segment connecting any two points in <MathFormula tex="C" />{' '}
-              stays completely inside <MathFormula tex="C" />.
+              <strong>In plain words:</strong> a shape is <strong>convex</strong> if it has no dents or
+              holes — draw a straight line between ANY two points inside it, and the whole line stays inside!
             </p>
             <div className="gn-matrix-block">
               <div className="gn-matrix-line">
@@ -365,8 +366,9 @@ export function Chapter10() {
               />
             </div>
             <p className="gn-note">
-              On a convex domain: the curve always lies <strong>on or below</strong> the straight chord
-              between <MathFormula tex="f(\mathbf{x})" /> and <MathFormula tex="f(\mathbf{y})" />.
+              <strong>In plain words:</strong> a function is <strong>convex</strong> if it is shaped like a
+              bowl — connect any two points on the curve with a straight ruler, and the curve always sits{' '}
+              <strong>below or on</strong> the ruler!
             </p>
             <div className="gn-matrix-block">
               <div className="gn-matrix-line">
@@ -406,21 +408,23 @@ export function Chapter10() {
               />
             </div>
             <p className="gn-note">
-              Requires <strong>convex</strong> <MathFormula tex="f, g_1,\dots,g_m" /> and{' '}
-              <strong>affine</strong> <MathFormula tex="h_1,\dots,h_n" />. Optimal value{' '}
-              <MathFormula tex="v^* = \min S" /> (with <MathFormula tex="\mathbf{x}^*" /> not necessarily
-              unique). Conventions: <strong>infeasible</strong> <MathFormula tex="\implies v^* := +\infty" />;{' '}
-              <strong>unbounded</strong> <MathFormula tex="\implies v^* := -\infty" />.
+              <strong>Checklist for a valid convex problem:</strong> your goal <MathFormula tex="f" /> and
+              your <MathFormula tex="\le 0" /> fences <MathFormula tex="g_i" /> must be <strong>convex</strong>,
+              while any <MathFormula tex="= 0" /> constraints <MathFormula tex="h_j" /> must be{' '}
+              <strong>flat straight lines (affine)</strong>! Edge-case conventions: impossible constraints
+              (infeasible) <MathFormula tex="\implies v^* = +\infty" />; drops forever (unbounded){' '}
+              <MathFormula tex="\implies v^* = -\infty" />.
             </p>
           </div>
         </section>
 
         <section className="gn-row">
-          <div className="gn-label gn-label-green">Key theorem</div>
+          <div className="gn-label gn-label-green">Why convex is magic</div>
           <div className="gn-body">
             <p className="gn-note">
-              <strong className="gn-green">Theorem (Slide 11):</strong>{' '}
-              <em>For any convex optimisation problem, every locally optimal point is globally optimal!</em>
+              <strong className="gn-green">The #1 superpower (Slide 11):</strong>{' '}
+              In a convex problem, <strong>you can NEVER get stuck in a fake local valley</strong> — any
+              bottom you find is automatically the best bottom in the entire world!
             </p>
             <LocalEqualsGlobalLab />
 
@@ -470,28 +474,67 @@ export function Chapter10() {
 
       <div className="gn-flow">
         <section className="gn-row">
-          <div className="gn-label">3 standard classes</div>
+          <div className="gn-label">LP vs QP vs SDP</div>
           <div className="gn-body">
-            <div className="gn-matrix-block">
-              <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-blue">LP (Linear)</span>
-                <div>
-                  <MathFormula tex="\min \mathbf{c}^\top\mathbf{x}+d \quad \text{s.t.}\;\; \mathbf{A}\mathbf{x}\le\mathbf{e},\; \mathbf{B}\mathbf{x}=\mathbf{f}" />{' '}
-                  (polyhedron feasible set; no closed form, fast solvers for 10k+ vars).
-                </div>
-              </div>
-              <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-green">QCQP (Quadratic)</span>
-                <div>
-                  <MathFormula tex="\min \frac{1}{2}\mathbf{x}^\top\mathbf{B}\mathbf{x}+\mathbf{c}^\top\mathbf{x}+d \quad \text{s.t.}\;\; \frac{1}{2}\mathbf{x}^\top\mathbf{Q}_i\mathbf{x}+\mathbf{r}_i^\top\mathbf{x}+s_i\le 0,\; \mathbf{A}\mathbf{x}=\mathbf{b}" />
-                </div>
-              </div>
-              <div className="gn-matrix-line">
-                <span className="gn-matrix-tag">SDP (Semidefinite)</span>
-                <div>
-                  <MathFormula tex="\min \operatorname{tr}(\mathbf{C}\mathbf{X}) \quad \text{s.t.}\;\; \operatorname{tr}(\mathbf{A}_i\mathbf{X})=b_i,\; \mathbf{X}\succeq 0" />
-                </div>
-              </div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', lineHeight: 1.48, background: 'var(--surface)', border: '1px solid var(--gn-rule)' }}>
+                <thead>
+                  <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                    <th style={{ padding: '0.45rem 0.55rem' }}>Class</th>
+                    <th style={{ padding: '0.45rem 0.55rem' }}>Goal + Fences</th>
+                    <th style={{ padding: '0.45rem 0.55rem' }}>ML example</th>
+                    <th style={{ padding: '0.45rem 0.55rem' }}>Exam note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                    <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-blue">LP (Linear)</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}>Straight goal <MathFormula tex="\mathbf{c}^\top\mathbf{x}+d" />, straight fences <MathFormula tex="\mathbf{A}\mathbf{x}\le\mathbf{e}" /></td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}>Laplace <MathFormula tex="L_1" /> loss &amp; Minimax <MathFormula tex="L_\infty" /> loss</td>
+                    <td style={{ padding: '0.45rem 0.55rem', color: 'var(--amber)' }}>No closed form, but fast solvers handle 10k+ vars!</td>
+                  </tr>
+                  <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                    <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-green">QP / QCQP</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}>Quadratic bowl <MathFormula tex="\frac{1}{2}\mathbf{x}^\top\mathbf{B}\mathbf{x}+\mathbf{c}^\top\mathbf{x}+d" /> (PSD <MathFormula tex="\mathbf{B}" />)</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}>OLS, Ridge, LASSO, SVM</td>
+                    <td style={{ padding: '0.45rem 0.55rem', color: 'var(--amber)' }}>Matrix <MathFormula tex="\mathbf{B}" /> must be PSD for convexity!</td>
+                  </tr>
+                  <tr>
+                    <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }}>SDP</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}>Optimise over PSD matrices <MathFormula tex="\mathbf{X}\succeq 0" /></td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}>Matrix / kernel learning</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}>Most general of the 3: LP ⊂ QP ⊂ SDP.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Side-by-side L1 vs L∞ LP cheat table (RS1 Ex. 3c!) */}
+            <div style={{ overflowX: 'auto', marginTop: '0.75rem' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', lineHeight: 1.48, background: 'var(--surface)', border: '1px solid var(--gn-rule)' }}>
+                <thead>
+                  <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                    <th style={{ padding: '0.45rem 0.55rem' }}>Problem</th>
+                    <th style={{ padding: '0.45rem 0.55rem' }}>Helper variables</th>
+                    <th style={{ padding: '0.45rem 0.55rem' }}>LP Objective</th>
+                    <th style={{ padding: '0.45rem 0.55rem' }}>LP Constraints (for every i)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                    <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-green">Sum of |errors| (<MathFormula tex="L_1" />)</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}><strong>N separate</strong> <MathFormula tex="\zeta_1,\dots,\zeta_N" /> (total <MathFormula tex="D+N" /> vars)</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}><MathFormula tex="\min \sum_{i=1}^N \zeta_i" /></td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}><MathFormula tex="\pm(\mathbf{w}^\top\mathbf{x}_i - y_i) \le \zeta_i" /></td>
+                  </tr>
+                  <tr>
+                    <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-blue">Max |error| (<MathFormula tex="L_\infty" />, RS1 3c)</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}><strong>ONE shared</strong> <MathFormula tex="\zeta" /> (total <MathFormula tex="D+1" /> vars)</td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}><MathFormula tex="\min \zeta" /></td>
+                    <td style={{ padding: '0.45rem 0.55rem' }}><MathFormula tex="\pm(\mathbf{w}^\top\mathbf{x}_i - y_i) \le \zeta" /></td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </section>
@@ -500,11 +543,12 @@ export function Chapter10() {
           <div className="gn-label gn-label-green">Absolute loss → LP</div>
           <div className="gn-body">
             <p className="gn-note">
-              Recall Chapter 9&rsquo;s Laplace / absolute loss{' '}
-              <MathFormula tex="\mathcal{L}(\mathbf{w}) = \sum_{i=1}^N |\mathbf{w}^\top\mathbf{x}_i - y_i|" />.
-              Introduce <MathFormula tex="N" /> slack variables <MathFormula tex="\zeta_1,\dots,\zeta_N" />{' '}
-              (upper bounds on each error) to turn it into a pure <strong>Linear Program</strong> in{' '}
-              <MathFormula tex="D + N" /> variables:
+              <strong>How to kill ugly absolute values <MathFormula tex="|\cdot|" /> for an LP solver:</strong>{' '}
+              An LP solver only understands straight inequalities — it hates <MathFormula tex="|\cdot|" />.
+              So for each data point <MathFormula tex="i" />, invent a helper ceiling{' '}
+              <MathFormula tex="\zeta_i" /> and say &ldquo;the error is at most <MathFormula tex="\zeta_i" />{' '}
+              in BOTH the + and − directions&rdquo;. Minimising <MathFormula tex="\sum \zeta_i" /> pushes
+              every ceiling tightly down to the exact error!
             </p>
             <div className="gn-math-lg gn-green">
               <MathFormula

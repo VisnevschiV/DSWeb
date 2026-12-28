@@ -126,6 +126,54 @@ export function Chapter03() {
       {/* ── Top: Two Side-by-Side Plots (Stacked on Narrow Screens) ── */}
       <SideBySideRegressionPlots pts={pts} onChangePts={setPts} />
 
+      {/* ── 3-Second Visual Scan: Plain-Words Weights + Loss Comparison Table ── */}
+      <div className="gn-readout" style={{ fontFamily: 'inherit', borderLeft: '4px solid var(--gn-green)', padding: '0.7rem 0.9rem', margin: '0.9rem 0 0.85rem', fontSize: '0.92rem', lineHeight: 1.65 }}>
+        <div>
+          <strong className="gn-green">Best slope (<MathFormula tex="w_1" />)</strong> ={' '}
+          <strong>How x &amp; y move together</strong> (<MathFormula tex="\operatorname{Cov}(x,y)" />) ÷{' '}
+          <strong>Spread of x</strong> (<MathFormula tex="\operatorname{Var}(x)" />)
+        </div>
+        <div>
+          <strong className="gn-blue">Best intercept (<MathFormula tex="w_0" />)</strong> ={' '}
+          <strong>Average y</strong> (<MathFormula tex="\bar{y}" />) −{' '}
+          <strong>slope</strong> (<MathFormula tex="w_1" />) × <strong>Average x</strong> (<MathFormula tex="\bar{x}" />)
+          {' · '}<em>(Line ALWAYS passes through the centre point <MathFormula tex="(\bar{x}, \bar{y})" />!)</em>
+        </div>
+      </div>
+
+      <div style={{ overflowX: 'auto', marginBottom: '0.9rem' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', lineHeight: 1.48, background: 'var(--surface)', border: '1px solid var(--gn-rule)' }}>
+          <thead>
+            <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              <th style={{ padding: '0.45rem 0.55rem' }}>Loss / Training choice</th>
+              <th style={{ padding: '0.45rem 0.55rem' }}>Main idea</th>
+              <th style={{ padding: '0.45rem 0.55rem' }}>Pros &amp; Cons</th>
+              <th style={{ padding: '0.45rem 0.55rem' }}>Exam note</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-red">Squared loss (SSE / MSE / ½-MSE)</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>Square every red gap <MathFormula tex="(\hat{y}_i - y_i)^2" /></td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>+ Smooth, exact formula<br />− Outliers pull line hard!</td>
+              <td style={{ padding: '0.45rem 0.55rem', color: 'var(--amber)' }}>SSE, MSE, ½-MSE all give the <strong>exact same best w</strong>!</td>
+            </tr>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-green">Absolute (<MathFormula tex="|r_i|" />) &amp; Huber</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>Absolute = linear penalty; Huber = squared near 0, linear far out</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>+ Robust to outliers<br />− No one-shot formula</td>
+              <td style={{ padding: '0.45rem 0.55rem', color: 'var(--amber)' }}>Huber stays smooth at 0 while capping outlier pull.</td>
+            </tr>
+            <tr>
+              <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-blue">Formula vs. Training (GD)</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>1-shot <MathFormula tex="(X^\top X)^{-1}X^\top y" /> vs. step-by-step GD</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>Formula = exact (slow for huge D); GD = scales to millions</td>
+              <td style={{ padding: '0.45rem 0.55rem', color: 'var(--amber)' }}>Include column of 1s for bias — drop 1 category in one-hot!</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       <hr className="gn-divider" />
 
       {/* ── Main Notebook Reading Path: Prediction & Residual → Loss → 1D Weights → Matrix Form ── */}

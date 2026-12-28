@@ -207,6 +207,99 @@ export function Chapter01() {
         </div>
       </header>
 
+      {/* ── 3-Second Visual Scan: ML Paradigms + Perceptron Logic Gates ── */}
+      <section className="study-section" style={{ marginTop: '0.5rem' }}>
+        <div className="gn-readout" style={{ fontFamily: 'inherit', borderLeft: '4px solid var(--gn-blue)', padding: '0.7rem 0.9rem', marginBottom: '0.85rem', fontSize: '0.92rem', lineHeight: 1.6 }}>
+          <strong className="gn-blue">Perceptron rule (Plain English):</strong>{' '}
+          <code>Score = shift (w₀) + weight₁·x₁ + weight₂·x₂</code> → if <strong>Score ≥ 0</strong> predict{' '}
+          <strong className="gn-green">+1</strong>, else predict <strong className="gn-red">−1</strong>.{' '}
+          <span style={{ color: 'var(--amber)' }}>(Always a weighted SUM — never multiply x₁·x₂!)</span>
+        </div>
+
+        <div style={{ overflowX: 'auto', marginBottom: '0.9rem' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', lineHeight: 1.48, background: 'var(--surface)', border: '1px solid var(--gn-rule)' }}>
+            <thead>
+              <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                <th style={{ padding: '0.45rem 0.55rem' }}>ML Type</th>
+                <th style={{ padding: '0.45rem 0.55rem' }}>Has answer labels y?</th>
+                <th style={{ padding: '0.45rem 0.55rem' }}>Main goal</th>
+                <th style={{ padding: '0.45rem 0.55rem' }}>Quick example</th>
+                <th style={{ padding: '0.45rem 0.55rem' }}>Exam note</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-blue">Regression (Supervised)</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}><strong>Yes</strong> (numbers)</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>Predict a real number</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>House price (CHF)</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>Chapters 3–6, 9</td>
+              </tr>
+              <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-green">Classification (Supervised)</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}><strong>Yes</strong> (categories)</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>Pick a class label</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>Spam vs. Ham</td>
+                <td style={{ padding: '0.45rem 0.55rem', color: 'var(--amber)' }}><strong>Logistic Regression is classification!</strong></td>
+              </tr>
+              <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }}>Unsupervised</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}><strong>No</strong></td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>Find groups or compress axes</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>k-Means (Ch. 17), PCA (Ch. 18)</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>No target column y at all.</td>
+              </tr>
+              <tr>
+                <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }}>Self- / Semi- / Active</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>Auto / Few / On-demand</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>Learn cheaply without labelling everything</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>Predict image rotation (Self-Sup)</td>
+                <td style={{ padding: '0.45rem 0.55rem', color: 'var(--amber)' }}>Active = asks human oracle for hardest points.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', lineHeight: 1.48, background: 'var(--surface)', border: '1px solid var(--gn-rule)' }}>
+            <thead>
+              <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                <th style={{ padding: '0.45rem 0.55rem' }}>Logic Gate</th>
+                <th style={{ padding: '0.45rem 0.55rem' }}>1-Perceptron weights</th>
+                <th style={{ padding: '0.45rem 0.55rem' }}>Linearly separable?</th>
+                <th style={{ padding: '0.45rem 0.55rem' }}>Exam note</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-green">AND</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}><code>w₀ = −2, w₁ = 1, w₂ = 1</code></td>
+                <td style={{ padding: '0.45rem 0.55rem' }} className="gn-green"><strong>Yes</strong></td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>Only (1,1) reaches −2 + 1 + 1 = 0 ≥ 0.</td>
+              </tr>
+              <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-green">OR</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}><code>w₀ = −1, w₁ = 1, w₂ = 1</code></td>
+                <td style={{ padding: '0.45rem 0.55rem' }} className="gn-green"><strong>Yes</strong></td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>Only (0,0) stays negative (−1 &lt; 0).</td>
+              </tr>
+              <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-green">NOT</td>
+                <td style={{ padding: '0.45rem 0.55rem' }}><code>w₀ = 0.5, w₁ = −1</code></td>
+                <td style={{ padding: '0.45rem 0.55rem' }} className="gn-green"><strong>Yes</strong></td>
+                <td style={{ padding: '0.45rem 0.55rem' }}>Negative weight flips 0 → +1 and 1 → −1.</td>
+              </tr>
+              <tr>
+                <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-red">XOR</td>
+                <td style={{ padding: '0.45rem 0.55rem' }} className="gn-red"><strong>Impossible with 1 line!</strong></td>
+                <td style={{ padding: '0.45rem 0.55rem' }} className="gn-red"><strong>NO</strong></td>
+                <td style={{ padding: '0.45rem 0.55rem', color: 'var(--amber)' }}>Diagonals cross → needs a 2-layer network (AND + OR + NOT)!</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       {/* Section 1: Playable Regression Visualisations (Strictly Ch 1.5 Models) */}
       <section id="regression-visuals" className="study-section">
         <div className="section-header">

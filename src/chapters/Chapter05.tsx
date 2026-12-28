@@ -120,26 +120,27 @@ export function Chapter05() {
 
       <div className="gn-flow">
         <section className="gn-row">
-          <div className="gn-label gn-label-green">Core goal</div>
+          <div className="gn-label gn-label-green">The real goal</div>
           <div className="gn-body">
             <p className="gn-note">
-              The fundamental goal of machine learning is to{' '}
-              <strong className="gn-green">generalise beyond the training set</strong> to unseen{' '}
-              <strong>test data</strong> (kept strictly hidden during training).
+              Anyone can memorise the training set (just like memorising past exam answers word-for-word).
+              The real goal is <strong className="gn-green">generalisation</strong>: doing well on{' '}
+              <strong>brand-new test data</strong> that your model never saw while training.
             </p>
             <div className="gn-matrix-block">
               <div className="gn-matrix-line">
                 <span className="gn-matrix-tag">No Free Lunch</span>
                 <div>
-                  <strong>Data alone is not enough.</strong> Wolpert&rsquo;s theorem proves no learner
-                  beats random guessing across <em>all</em> mathematically possible functions.
+                  <strong>Data alone isn&rsquo;t magic.</strong> If the world were pure random chaos, no
+                  algorithm could beat a coin flip on unseen points (Wolpert&rsquo;s &ldquo;No Free Lunch&rdquo;
+                  theorem).
                 </div>
               </div>
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-green">Why ML works</span>
+                <span className="gn-matrix-tag gn-green">Why ML works anyway</span>
                 <div>
-                  Real-world functions are not uniform noise — reasonable assumptions hold (similar
-                  inputs share similar outputs, limited dependencies, or limited complexity).
+                  Real-world data has patterns — similar inputs tend to have similar outputs, and models
+                  succeed because we build sensible assumptions into them.
                 </div>
               </div>
             </div>
@@ -147,7 +148,7 @@ export function Chapter05() {
         </section>
 
         <section className="gn-row">
-          <div className="gn-label gn-label-red">Decomposition</div>
+          <div className="gn-label gn-label-red">2 ways to fail</div>
           <div className="gn-body gn-math-lg">
             <div className="gn-red">
               <MathFormula tex="\text{Generalisation error} \;=\; \text{Bias} \;+\; \text{Variance}" display />
@@ -155,26 +156,26 @@ export function Chapter05() {
 
             <div className="gn-formula-group">
               <div className="gn-formula-item">
-                <strong className="gn-red">High Bias ↔ Underfitting</strong>
+                <strong className="gn-red">High Bias = Underfitting (Too simple)</strong>
                 <span className="gn-note">
-                  Tendency to <strong>consistently learn the same wrong thing</strong> due to overly
-                  simple model assumptions (e.g., fitting a straight line to curved data, or a hyperplane
-                  to a curved boundary). Poor on <em>both</em> train and test sets.
+                  Your model is too stiff to capture the real shape — like forcing a straight line onto a
+                  curved road. It gets the <strong>same thing wrong every time</strong>, scoring badly on{' '}
+                  <em>both</em> train and test data.
                 </span>
               </div>
               <div className="gn-formula-item">
-                <strong className="gn-red">High Variance ↔ Overfitting</strong>
+                <strong className="gn-red">High Variance = Overfitting (Memorising noise)</strong>
                 <span className="gn-note">
-                  Tendency to <strong>learn random noise regardless of true signal</strong> (e.g.,
-                  high-degree polynomials or decision trees). Changes wildly across training sets; great
-                  on train, poor on test.
+                  Your model is so flexible (e.g. a degree-10 curve) that it chases random glitches in your
+                  training set. Give it a slightly different sample and the curve swings wildly. Great on
+                  train, terrible on test!
                 </span>
               </div>
             </div>
 
             <p className="gn-note">
-              <strong>Takeaway:</strong> More powerful learners (higher capacity) are{' '}
-              <em>not</em> necessarily better than simpler ones — we must balance bias against variance.
+              <strong>Bottom line:</strong> a fancier, more complex model is <em>not</em> automatically
+              better. You want the sweet spot right between too stiff (bias) and too wiggly (variance).
             </p>
           </div>
         </section>
@@ -197,48 +198,103 @@ export function Chapter05() {
       {/* ═══════════════════════════════════════════════════════════
           5.2 · LEARNING CURVES
           ═══════════════════════════════════════════════════════════ */}
-      <h2 className="gn-section-heading">2. Learning Curves (Diagnosing Your Model)</h2>
+      <h2 className="gn-section-heading">2. Learning Curves: 3-Second Visual Diagnosis</h2>
+
+      {/* 3-panel mini visual X-ray */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '0.65rem', marginBottom: '0.85rem' }}>
+        <div style={{ border: '1px solid var(--gn-rule)', borderRadius: 9, padding: '0.5rem 0.65rem', background: 'var(--surface)' }}>
+          <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--gn-red)', marginBottom: '0.25rem' }}>
+            High Bias (Underfit)
+          </div>
+          <svg viewBox="0 0 180 90" style={{ width: '100%', height: 'auto', display: 'block' }}>
+            <rect width="180" height="90" rx="6" fill="var(--bg-subtle)" />
+            <path d="M 15 18 Q 45 30 165 32" fill="none" stroke="#dc2626" strokeWidth="2.4" />
+            <path d="M 15 48 Q 45 36 165 36" fill="none" stroke="#2563eb" strokeWidth="2.4" />
+            <text x="90" y="78" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#dc2626">
+              Both stuck HIGH → more data useless!
+            </text>
+          </svg>
+        </div>
+
+        <div style={{ border: '1px solid var(--gn-rule)', borderRadius: 9, padding: '0.5rem 0.65rem', background: 'var(--surface)' }}>
+          <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--gn-green)', marginBottom: '0.25rem' }}>
+            Good Fit
+          </div>
+          <svg viewBox="0 0 180 90" style={{ width: '100%', height: 'auto', display: 'block' }}>
+            <rect width="180" height="90" rx="6" fill="var(--bg-subtle)" />
+            <path d="M 15 20 Q 55 58 165 62" fill="none" stroke="#dc2626" strokeWidth="2.4" />
+            <path d="M 15 72 Q 55 66 165 65" fill="none" stroke="#2563eb" strokeWidth="2.4" />
+            <text x="90" y="84" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#16a34a">
+              Both meet LOW → great model!
+            </text>
+          </svg>
+        </div>
+
+        <div style={{ border: '1px solid var(--gn-rule)', borderRadius: 9, padding: '0.5rem 0.65rem', background: 'var(--surface)' }}>
+          <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--gn-red)', marginBottom: '0.25rem' }}>
+            High Variance (Overfit)
+          </div>
+          <svg viewBox="0 0 180 90" style={{ width: '100%', height: 'auto', display: 'block' }}>
+            <rect width="180" height="90" rx="6" fill="var(--bg-subtle)" />
+            <path d="M 15 16 Q 75 26 165 38" fill="none" stroke="#dc2626" strokeWidth="2.4" />
+            <path d="M 15 74 Q 75 70 165 66" fill="none" stroke="#2563eb" strokeWidth="2.4" />
+            <text x="90" y="84" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#16a34a">
+              Big gap → more data / regularise helps!
+            </text>
+          </svg>
+        </div>
+      </div>
+
+      <div style={{ overflowX: 'auto', marginBottom: '0.9rem' }}>
+        <table
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            fontSize: '0.84rem',
+            lineHeight: 1.48,
+            background: 'var(--surface)',
+            border: '1px solid var(--gn-rule)',
+          }}
+        >
+          <thead>
+            <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              <th style={{ padding: '0.48rem 0.55rem' }}>Diagnosis</th>
+              <th style={{ padding: '0.48rem 0.55rem' }}>Train error (Blue)</th>
+              <th style={{ padding: '0.48rem 0.55rem' }}>Test error (Red)</th>
+              <th style={{ padding: '0.48rem 0.55rem' }}>More data helps?</th>
+              <th style={{ padding: '0.48rem 0.55rem' }}>What to do on the exam</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.48rem 0.55rem', fontWeight: 700 }} className="gn-red">High Bias (Underfitting)</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>HIGH</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>HIGH (tiny gap)</td>
+              <td style={{ padding: '0.48rem 0.55rem', fontWeight: 700 }} className="gn-red">NO!</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>Make model richer: add features, polynomial/RBF expansion, or lower <MathFormula tex="\lambda" />.</td>
+            </tr>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.48rem 0.55rem', fontWeight: 700 }} className="gn-green">Good Fit</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>LOW</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>LOW (meet early)</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>Slightly</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>Keep it! Model generalises cleanly.</td>
+            </tr>
+            <tr>
+              <td style={{ padding: '0.48rem 0.55rem', fontWeight: 700 }} className="gn-red">High Variance (Overfitting)</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>VERY LOW (~0)</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>HIGH (wide gap)</td>
+              <td style={{ padding: '0.48rem 0.55rem', fontWeight: 700 }} className="gn-green">YES!</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>Collect more data, add Ridge/LASSO (<MathFormula tex="\lambda" />), drop noisy features, or lower degree/<MathFormula tex="\gamma" />.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <div className="gn-flow">
         <section className="gn-row">
-          <div className="gn-label">How to build</div>
+          <div className="gn-label">Try it live</div>
           <div className="gn-body">
-            <p className="gn-note">
-              When predictions are poor, should you <strong>add features</strong>,{' '}
-              <strong>simplify the model</strong>, or <strong>pay to collect more data</strong>? Split
-              your data into train and held-out test sets (e.g., 50% / 50%), train on increasing
-              fractions (10%, 20%, …, 100%), and plot{' '}
-              <span className="gn-blue">Train Error (MSE)</span> and{' '}
-              <span className="gn-red">Test Error (MSE)</span> vs. training size:
-            </p>
-
-            <div className="gn-matrix-block">
-              <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-red">High Bias</span>
-                <div>
-                  Curves meet early and <strong>plateau HIGH together</strong> (small gap).{' '}
-                  <strong className="gn-red">More data is NOT useful</strong> → add features / basis
-                  expansion / narrower kernel.
-                </div>
-              </div>
-              <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-green">Good Fit</span>
-                <div>
-                  Curves meet early and <strong>plateau LOW together</strong> → fits data and generalises
-                  well.
-                </div>
-              </div>
-              <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-red">High Variance</span>
-                <div>
-                  Train starts near 0 and rises; Test stays much higher with a{' '}
-                  <strong>persistent gap</strong>.{' '}
-                  <strong className="gn-green">More data WOULD help</strong> (curves meet as{' '}
-                  <MathFormula tex="N\to\infty" />), or simplify / regularise.
-                </div>
-              </div>
-            </div>
-
             <LearningCurveDiagnosticLab />
           </div>
         </section>
@@ -278,35 +334,35 @@ export function Chapter05() {
         </section>
 
         <section className="gn-row">
-          <div className="gn-label gn-label-green">Combating variance</div>
+          <div className="gn-label gn-label-green">How to fix overfitting</div>
           <div className="gn-body">
             <div className="gn-matrix-block">
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-green">Regularisation</span>
+                <span className="gn-matrix-tag gn-green">1. Regularisation</span>
                 <div>
-                  Add a penalty term to the loss function to penalise complex models and favour smaller
-                  weights with less room to overfit (<strong>Chapter 6</strong>).
+                  Put a &ldquo;tax&rdquo; on huge weights so the model can&rsquo;t chase random noise (
+                  <strong>Chapter 6</strong>).
                 </div>
               </div>
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-green">Cross-validation</span>
+                <span className="gn-matrix-tag gn-green">2. Cross-validation</span>
                 <div>
-                  Select optimal hyperparameters (such as regularisation strength or kernel width)
-                  reliably without peeking at the test set (<strong>Chapter 7</strong>).
+                  Pick the right model complexity (degree, <MathFormula tex="\lambda" />, <MathFormula tex="\gamma" />)
+                  using a held-out validation slice instead of guessing (<strong>Chapter 7</strong>).
                 </div>
               </div>
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag">Significance tests</span>
+                <span className="gn-matrix-tag">3. Significance tests</span>
                 <div>
-                  Statistical tests (e.g., chi-square) to check whether adding extra structure genuinely
-                  changes predictions (mentioned, not covered in depth in this course).
+                  Check statistically whether adding an extra feature actually helps (briefly mentioned in
+                  class, not tested deeply).
                 </div>
               </div>
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-red">Watch out!</span>
+                <span className="gn-matrix-tag gn-red">Don’t over-correct!</span>
                 <div className="gn-red">
-                  Pushing too hard to eliminate overfitting (high variance) can tip the model into{' '}
-                  <strong>high bias (underfitting)</strong>.
+                  If you simplify or penalise <em>too</em> hard, you flip straight into{' '}
+                  <strong>underfitting (high bias)</strong>.
                 </div>
               </div>
             </div>

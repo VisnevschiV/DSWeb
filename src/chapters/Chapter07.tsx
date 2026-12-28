@@ -100,6 +100,65 @@ export function Chapter07() {
         </div>
       </header>
 
+      {/* ── 3-Second Visual Scan: Train / Validation / Test Bar + Comparison Tables ── */}
+      <div style={{ border: '1px solid var(--gn-rule)', borderRadius: 10, padding: '0.65rem 0.8rem', background: 'var(--surface)', marginBottom: '0.85rem' }}>
+        <div style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.35rem' }}>
+          How your dataset is sliced (Never touch the red vault until the very end!)
+        </div>
+        <svg viewBox="0 0 540 48" style={{ width: '100%', height: 'auto', display: 'block' }}>
+          <rect x="0" y="4" width="324" height="36" rx="6" fill="rgba(37,99,235,0.18)" stroke="#2563eb" strokeWidth="1.6" />
+          <text x="162" y="26" textAnchor="middle" fontSize="12" fontWeight="700" fill="#2563eb">TRAIN (60–70%) → learns weights w</text>
+          <rect x="330" y="4" width="110" height="36" rx="6" fill="rgba(22,163,74,0.18)" stroke="#16a34a" strokeWidth="1.6" />
+          <text x="385" y="26" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#16a34a">VAL → picks λ, γ</text>
+          <rect x="446" y="4" width="94" height="36" rx="6" fill="rgba(220,38,38,0.16)" stroke="#dc2626" strokeWidth="1.6" />
+          <text x="493" y="26" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#dc2626">TEST (1× ONLY!)</text>
+        </svg>
+      </div>
+
+      <div style={{ overflowX: 'auto', marginBottom: '1rem' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem', lineHeight: 1.48, background: 'var(--surface)', border: '1px solid var(--gn-rule)' }}>
+          <thead>
+            <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              <th style={{ padding: '0.45rem 0.55rem' }}>Validation method</th>
+              <th style={{ padding: '0.45rem 0.55rem' }}>How it works</th>
+              <th style={{ padding: '0.45rem 0.55rem' }}>Pros &amp; Cons</th>
+              <th style={{ padding: '0.45rem 0.55rem' }}>Runs per setting</th>
+              <th style={{ padding: '0.45rem 0.55rem' }}>Exam note</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-blue">Single 80/20 split</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>Train on 80%, score on 20%</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>+ Fast<br />− Noisy on small data, wastes 20%</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}><strong>1</strong></td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>Always <strong>retrain on 100%</strong> after picking <MathFormula tex="\lambda^*" />!</td>
+            </tr>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-green">K-Fold CV (K = 5 or 10)</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>Rotate which 1/K slice is Val, then average all K scores</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>+ Reliable, uses every point<br />− K× slower</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}><strong>K</strong></td>
+              <td style={{ padding: '0.45rem 0.55rem', color: 'var(--amber)' }}>CV score = <strong>average of K fold errors</strong>!</td>
+            </tr>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }} className="gn-red">LOOCV (K = N)</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>Train on N−1 points, check on 1 point, repeat N times</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>+ Uses max training data<br />− Very slow (N trainings!)</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}><strong>N</strong></td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>Just K-Fold with <MathFormula tex="K = N" />.</td>
+            </tr>
+            <tr>
+              <td style={{ padding: '0.45rem 0.55rem', fontWeight: 700 }}>Grid Search + K-Fold</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>Test every combo of 2+ settings (e.g. C × γ)</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}>+ Finds best pair<br />− Explodes exponentially with # knobs!</td>
+              <td style={{ padding: '0.45rem 0.55rem' }}><strong>(|D₁|×|D₂|×…) × K</strong></td>
+              <td style={{ padding: '0.45rem 0.55rem', color: 'var(--amber)' }}>e.g. 4 C × 3 γ × 5 folds = <strong>60 fits</strong>!</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       {/* ═══════════════════════════════════════════════════════════
           1. THE PROBLEM: CHOOSING HYPERPARAMETERS
           ═══════════════════════════════════════════════════════════ */}
@@ -248,24 +307,24 @@ export function Chapter07() {
       {/* ═══════════════════════════════════════════════════════════
           4. MULTIPLE HYPERPARAMETERS: GRID SEARCH
           ═══════════════════════════════════════════════════════════ */}
-      <h2 className="gn-section-heading">4. Many Hyperparameters: Grid Search</h2>
+      <h2 className="gn-section-heading">4. Tuning Multiple Settings at Once: Grid Search</h2>
 
       <div className="gn-flow">
         <section className="gn-row">
-          <div className="gn-label gn-label-blue">Cartesian grid</div>
+          <div className="gn-label gn-label-blue">Try every combo</div>
           <div className="gn-body">
             <div className="gn-math-lg gn-blue">
               <MathFormula
-                tex="\text{Search all combinations in } D_1 \times D_2 \times \cdots \times D_k"
+                tex="\text{Test every pair/combo in } D_1 \times D_2 \times \cdots \times D_k"
                 display
               />
             </div>
             <p className="gn-note">
-              When you must tune <MathFormula tex="k" /> hyperparameters at once (e.g., RBF width{' '}
-              <MathFormula tex="\gamma" /> <em>and</em> Ridge penalty <MathFormula tex="\lambda" />): pick
-              a small discrete domain <MathFormula tex="D_i" /> for each, run cross-validation on every
-              combination in the Cartesian product, and choose the combination with the lowest validation
-              error.
+              Need to pick 2 or more settings at the same time (like RBF width <MathFormula tex="\gamma" />{' '}
+              <strong>and</strong> Ridge tax <MathFormula tex="\lambda" />)? Write down a small list of
+              candidate values for each, build a grid of every combination, run Cross-Validation on every
+              box in the grid, and pick the winning box! (Just watch out: the total number of runs multiplies
+              fast!)
             </p>
             <GridSearchHeatmapLab />
           </div>

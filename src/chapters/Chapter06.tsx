@@ -104,14 +104,69 @@ export function Chapter06() {
           </span>
           <span className="gn-legend-item gn-green">
             <span className="gn-swatch-line" />
-            Preprocessing, budget &amp; sparse LASSO (<MathFormula tex="R,\, \mathbf{w}_{\text{lasso}}" />)
+            Prep, budget &amp; sparse LASSO (<MathFormula tex="R,\, \mathbf{w}_{\text{lasso}}" />)
           </span>
           <span className="gn-legend-item gn-red">
             <span className="gn-swatch-gap" />
-            Overfitting, weight penalty &amp; shrinkage (<MathFormula tex="\lambda,\, \mathbf{w}^*" />)
+            Overfitting, weight tax &amp; shrinkage (<MathFormula tex="\lambda,\, \mathbf{w}^*" />)
           </span>
         </div>
       </header>
+
+      {/* ── 3-Second Visual Comparison: OLS vs. Ridge vs. LASSO ── */}
+      <div style={{ overflowX: 'auto', marginBottom: '1.1rem' }}>
+        <table
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            fontSize: '0.84rem',
+            lineHeight: 1.48,
+            background: 'var(--surface)',
+            border: '1px solid var(--gn-rule)',
+          }}
+        >
+          <thead>
+            <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', fontSize: '0.76rem', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              <th style={{ padding: '0.48rem 0.55rem' }}>Method</th>
+              <th style={{ padding: '0.48rem 0.55rem' }}>Weight tax added</th>
+              <th style={{ padding: '0.48rem 0.55rem' }}>Budget shape</th>
+              <th style={{ padding: '0.48rem 0.55rem' }}>Exact 0s?</th>
+              <th style={{ padding: '0.48rem 0.55rem' }}>One-shot formula?</th>
+              <th style={{ padding: '0.48rem 0.55rem' }}>Standardise first?</th>
+              <th style={{ padding: '0.48rem 0.55rem' }}>Exam note</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.48rem 0.55rem', fontWeight: 700 }} className="gn-blue">Plain OLS</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>None (<MathFormula tex="\lambda = 0" />)</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>No fence</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>No</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}><MathFormula tex="(X^\top X)^{-1}X^\top y" /></td>
+              <td style={{ padding: '0.48rem 0.55rem' }}>No</td>
+              <td style={{ padding: '0.48rem 0.55rem', color: 'var(--amber)' }}>Breaks if <MathFormula tex="X^\top X" /> singular; overfits noisy cols.</td>
+            </tr>
+            <tr style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+              <td style={{ padding: '0.48rem 0.55rem', fontWeight: 700 }} className="gn-blue">Ridge (<MathFormula tex="\ell_2" />)</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}><MathFormula tex="+\,\lambda \sum w_i^2" /></td>
+              <td style={{ padding: '0.48rem 0.55rem' }}><strong>Smooth circle</strong></td>
+              <td style={{ padding: '0.48rem 0.55rem' }} className="gn-red">Rarely (shrinks near 0)</td>
+              <td style={{ padding: '0.48rem 0.55rem' }} className="gn-green"><MathFormula tex="(X^\top X + \lambda I)^{-1}X^\top y" /></td>
+              <td style={{ padding: '0.48rem 0.55rem', fontWeight: 700 }} className="gn-red">YES!</td>
+              <td style={{ padding: '0.48rem 0.55rem', color: 'var(--amber)' }}><strong>Always invertible</strong> for <MathFormula tex="\lambda>0" />! Never penalise <MathFormula tex="w_0" />.</td>
+            </tr>
+            <tr>
+              <td style={{ padding: '0.48rem 0.55rem', fontWeight: 700 }} className="gn-green">LASSO (<MathFormula tex="\ell_1" />)</td>
+              <td style={{ padding: '0.48rem 0.55rem' }}><MathFormula tex="+\,\lambda \sum |w_i|" /></td>
+              <td style={{ padding: '0.48rem 0.55rem' }}><strong>Pointy diamond</strong></td>
+              <td style={{ padding: '0.48rem 0.55rem', fontWeight: 700 }} className="gn-green">YES! (Sparse)</td>
+              <td style={{ padding: '0.48rem 0.55rem' }} className="gn-red">No (iterative / QP)</td>
+              <td style={{ padding: '0.48rem 0.55rem', fontWeight: 700 }} className="gn-red">YES!</td>
+              <td style={{ padding: '0.48rem 0.55rem', color: 'var(--amber)' }}>Diamond corners sit on axes → deletes junk columns!</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       {/* ═══════════════════════════════════════════════════════════
           1. THE PROBLEM WE ARE TRYING TO SOLVE
@@ -120,51 +175,47 @@ export function Chapter06() {
 
       <div className="gn-flow">
         <section className="gn-row">
-          <div className="gn-label gn-label-red">What breaks in OLS</div>
+          <div className="gn-label gn-label-red">The problem</div>
           <div className="gn-body gn-math-lg">
             <div className="gn-blue">
               <MathFormula tex="\mathcal{L}_{\text{OLS}}(\mathbf{w}) = (\mathbf{X}\mathbf{w} - \mathbf{y})^\top(\mathbf{X}\mathbf{w} - \mathbf{y})" display />
             </div>
             <p className="gn-note">
-              Plain Linear Regression (OLS) only cares about minimising training error — it places{' '}
-              <span className="gn-red">zero limit on how big the weights <MathFormula tex="w_i" /> can grow</span>.
-              When you have many features (from basis expansion or noisy columns like Chapter 5&rsquo;s{' '}
-              <MathFormula tex="y_i = x_{i,1} + \mathcal{N}(0, 0.2^2)" />), OLS assigns huge positive and
-              negative weights to pure noise to push Train MSE → 0, causing{' '}
-              <strong className="gn-red">Test MSE to explode (high variance / overfitting)</strong>.
+              Plain Linear Regression (OLS) only cares about making training error tiny — it has{' '}
+              <span className="gn-red">no speed limit on how huge the weights <MathFormula tex="w_i" /> can get</span>.
+              When you have lots of noisy columns, OLS assigns crazy huge positive and negative weights just
+              to cancel out training noise. Train error hits 0, while{' '}
+              <strong className="gn-red">test error blows up (overfitting)</strong>.
             </p>
           </div>
         </section>
 
         <section className="gn-row">
-          <div className="gn-label gn-label-green">Are Ridge &amp; LASSO “better”?</div>
+          <div className="gn-label gn-label-green">The simple fix</div>
           <div className="gn-body">
             <div className="gn-matrix-block">
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-blue">Same model!</span>
+                <span className="gn-matrix-tag gn-blue">Same formula!</span>
                 <div>
-                  Ridge and LASSO are <strong>not</strong> curved models — they still predict the{' '}
-                  <strong>exact same linear formula</strong>{' '}
+                  Ridge and LASSO are <strong>not</strong> fancy new curves — they still predict with the{' '}
+                  <strong>exact same straight-line formula</strong>{' '}
                   <MathFormula tex="\hat{y} = w_0 + w_1 x_1 + \dots + w_D x_D" />.
                 </div>
               </div>
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-green">How they improve OLS</span>
+                <span className="gn-matrix-tag gn-green">Just add a weight tax</span>
                 <div>
-                  They change the <strong>training objective</strong> by adding a{' '}
-                  <span className="gn-red">penalty on weight size</span> (controlled by{' '}
-                  <MathFormula tex="\lambda \ge 0" />). Keeping weights small stops the model from
-                  chasing noise, slashing <strong>variance</strong> and lowering{' '}
-                  <strong className="gn-green">unseen test error</strong>.
+                  During training, we add a <span className="gn-red">tax on big weights</span> (controlled by
+                  knob <MathFormula tex="\lambda \ge 0" />). Smaller weights stop the model from chasing
+                  random noise, cutting <strong>test error</strong> dramatically.
                 </div>
               </div>
               <div className="gn-matrix-line">
-                <span className="gn-matrix-tag gn-red">The tradeoff</span>
+                <span className="gn-matrix-tag gn-red">The catch</span>
                 <div>
-                  They always have slightly <em>higher training error</em> than OLS (they introduce a bit
-                  of <strong>bias</strong>). They are &ldquo;better&rdquo; linear regression when OLS
-                  overfits — but set <MathFormula tex="\lambda" /> too large and they{' '}
-                  <span className="gn-red">underfit</span>!
+                  Training error goes up a tiny bit (a little extra <strong>bias</strong>). That&rsquo;s a
+                  great trade when OLS overfits — just don&rsquo;t crank <MathFormula tex="\lambda" /> too
+                  high or every weight shrinks to 0 (<span className="gn-red">underfitting</span>)!
                 </div>
               </div>
             </div>
