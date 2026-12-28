@@ -1423,10 +1423,15 @@ button, input {
 }
 
 .gn-note {
-  font-size: 0.94rem;
+  font-size: 0.96rem;
   color: var(--text-secondary);
-  line-height: 1.55;
+  line-height: 1.62;
   margin: 0;
+}
+
+.gn-note strong {
+  color: var(--text);
+  font-weight: 700;
 }
 
 /* Grouped 1D formula sheet (kept together cleanly) */
@@ -1480,9 +1485,9 @@ button, input {
 }
 
 .gn-matrix-tag {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text);
 }
 
 /* Expandable derivations & optional notes */
@@ -1560,25 +1565,26 @@ button, input {
 }
 
 .gn-lab-title {
-  font-size: 0.96rem;
-  font-weight: 700;
+  font-size: 1.02rem;
+  font-weight: 800;
   color: var(--text);
   margin: 0;
 }
 
 .gn-readout {
   font-family: var(--font-mono);
-  font-size: 0.82rem;
-  line-height: 1.75;
-  padding: 0.65rem 0.85rem;
-  background: color-mix(in srgb, var(--bg-subtle) 65%, transparent);
-  border: 1px solid var(--gn-rule);
-  border-radius: 8px;
-  color: var(--text-secondary);
+  font-size: 0.86rem;
+  line-height: 1.72;
+  padding: 0.72rem 0.92rem;
+  background: color-mix(in srgb, var(--bg-subtle) 78%, var(--surface));
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  color: var(--text);
 }
 
 .gn-readout strong {
   color: var(--text);
+  font-weight: 800;
 }
 
 .gn-btn-row {

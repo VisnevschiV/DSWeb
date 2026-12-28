@@ -733,3 +733,175 @@ export function MultiClassSoftmaxBoundaryLab() {
     </div>
   );
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   LAB 5 · STEP-BY-STEP ERROR & GRADIENT CALCULATOR (3-STUDENT DATASET)
+   Shows EXACTLY how we measure error, calculate it row-by-row, and update w!
+   ══════════════════════════════════════════════════════════════════ */
+interface RowPt {
+  label: string;
+  x: number;
+  y: 0 | 1;
+}
+
+const DEFAULT_ROWS: RowPt[] = [
+  { label: 'Student 1', x: 1, y: 0 },
+  { label: 'Student 2', x: 2, y: 0 },
+  { label: 'Student 3', x: 4, y: 1 },
+];
+
+export function ErrorAndTrainingWalkthroughLab() {
+  const [rows, setRows] = useState<RowPt[]>(DEFAULT_ROWS);
+  const [w0, setW0] = useState(-1.0);
+  const [w1, setW1] = useState(0.5);
+  const [eta, setEta] = useState(0.5);
+  const [stepCount, setStepCount] = useState(0);
+
+  const computed = useMemo(() => {
+    const details = rows.map((r) => {
+      const t = w0 + w1 * r.x;
+      const mu = sigmoid(t);
+      const safeMu = Math.max(1e-9, Math.min(1 - 1e-9, mu));
+      const rowError = r.y === 1 ? -Math.log(safeMu) : -Math.log(1 - safeMu);
+      const diff = mu - r.y; // (predicted - actual)
+      const grad0 = diff * 1;
+      const grad1 = diff * r.x;
+      const pred = mu >= 0.5 ? 1 : 0;
+      return { ...r, t, mu, rowError, diff, grad0, grad1, pred, wrong: pred !== r.y };
+    });
+    const totalError = details.reduce((s, d) => s + d.rowError, 0);
+    const avgError = totalError / details.length;
+    const sumGrad0 = details.reduce((s, d) => s + d.grad0, 0);
+    const sumGrad1 = details.reduce((s, d) => s + d.grad1, 0);
+    const nextW0 = w0 - eta * sumGrad0;
+    const nextW1 = w1 - eta * sumGrad1;
+    const mistakes = details.filter((d) => d.wrong).length;
+    return { details, totalError, avgError, sumGrad0, sumGrad1, nextW0, nextW1, mistakes };
+  }, [rows, w0, w1, eta]);
+
+  const applyOneStep = () => {
+    setW0(Number(computed.nextW0.toFixed(3)));
+    setW1(Number(computed.nextW1.toFixed(3)));
+    setStepCount((c) => c + 1);
+  };
+
+  const resetAll = () => {
+    setRows(DEFAULT_ROWS);
+    setW0(-1.0);
+    setW1(0.5);
+    setEta(0.5);
+    setStepCount(0);
+  };
+
+  const toggleRowY = (idx: number) => {
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, y: r.y === 1 ? 0 : 1 } : r)));
+  };
+
+  return (
+    <div className="gn-lab">
+      <div className="gn-lab-head">
+        <span className="gn-lab-title">Step-by-Step Calculator · How We Measure Error &amp; Update Weights (Live Numbers)</span>
+        <div className="gn-btn-row">
+          <button type="button" className="gn-link-btn active" onClick={applyOneStep}>
+            Apply 1 Training Step (Step #{stepCount + 1}) → Watch Error Drop!
+          </button>
+          <button type="button" className="gn-link-btn" onClick={resetAll}>
+            Reset
+          </button>
+        </div>
+      </div>
+
+      {/* Controls for current weights */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.6rem', marginBottom: '0.7rem', fontSize: '0.83rem' }}>
+        <label className="gn-slider">
+          <span>Bias <MathFormula tex="w_0" /> = <strong>{w0.toFixed(3)}</strong></span>
+          <input type="range" min={-5} max={5} step={0.1} value={w0} onChange={(e) => setW0(Number(e.target.value))} />
+        </label>
+        <label className="gn-slider">
+          <span>Slope <MathFormula tex="w_1" /> = <strong>{w1.toFixed(3)}</strong></span>
+          <input type="range" min={-3} max={4} step={0.1} value={w1} onChange={(e) => setW1(Number(e.target.value))} />
+        </label>
+        <label className="gn-slider">
+          <span>Step size <MathFormula tex="\eta" /> = <strong>{eta.toFixed(2)}</strong></span>
+          <input type="range" min={0.05} max={1.0} step={0.05} value={eta} onChange={(e) => setEta(Number(e.target.value))} />
+        </label>
+      </div>
+
+      {/* Row-by-row calculation table */}
+      <div style={{ overflowX: 'auto', marginBottom: '0.75rem' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.81rem', lineHeight: 1.45, background: 'var(--surface)', border: '1px solid var(--gn-rule)' }}>
+          <thead>
+            <tr style={{ background: 'var(--bg-subtle)', borderBottom: '2px solid var(--border-strong)', textAlign: 'left', color: 'var(--text-muted)', fontSize: '0.74rem', textTransform: 'uppercase' }}>
+              <th style={{ padding: '0.4rem 0.5rem' }}>Row (click y to flip)</th>
+              <th style={{ padding: '0.4rem 0.5rem' }}>Step 1: Score <MathFormula tex="t = w_0 + w_1 x" /></th>
+              <th style={{ padding: '0.4rem 0.5rem' }}>Step 2: Prob <MathFormula tex="\mu = \sigma(t)" /></th>
+              <th style={{ padding: '0.4rem 0.5rem' }}>Step 3: Row Error (if/else!)</th>
+              <th style={{ padding: '0.4rem 0.5rem' }}>Step 4: Gradient piece</th>
+            </tr>
+          </thead>
+          <tbody>
+            {computed.details.map((d, idx) => (
+              <tr key={d.label} style={{ borderBottom: '1px solid var(--gn-rule)' }}>
+                <td style={{ padding: '0.42rem 0.5rem', whiteSpace: 'nowrap' }}>
+                  <strong>{d.label}</strong>: <code>x={d.x}h</code>{' '}
+                  <button
+                    type="button"
+                    className="gn-link-btn"
+                    style={{ fontSize: '0.72rem', padding: '0.08rem 0.35rem', color: d.y === 1 ? 'var(--gn-green)' : 'var(--gn-blue)' }}
+                    onClick={() => toggleRowY(idx)}
+                  >
+                    y={d.y} ({d.y === 1 ? 'Pass' : 'Fail'})
+                  </button>
+                </td>
+                <td style={{ padding: '0.42rem 0.5rem' }}>
+                  <code>{w0.toFixed(2)} + {w1.toFixed(2)}·{d.x}</code> = <strong>{d.t.toFixed(2)}</strong>
+                </td>
+                <td style={{ padding: '0.42rem 0.5rem' }}>
+                  <strong className={d.wrong ? 'gn-red' : 'gn-green'}>{(d.mu * 100).toFixed(1)}%</strong>{' '}
+                  <code>({d.mu.toFixed(3)})</code>
+                </td>
+                <td style={{ padding: '0.42rem 0.5rem' }}>
+                  <code>{d.y === 1 ? `−ln(${d.mu.toFixed(3)})` : `−ln(1−${d.mu.toFixed(3)})`}</code> ={' '}
+                  <strong className="gn-red">{d.rowError.toFixed(3)}</strong>
+                </td>
+                <td style={{ padding: '0.42rem 0.5rem' }}>
+                  <code>μ−y = {d.diff >= 0 ? '+' : ''}{d.diff.toFixed(3)}</code>
+                  <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                    for w₁: <code>({d.diff.toFixed(3)})·{d.x} = {d.grad1.toFixed(3)}</code>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Bottom Totals & Update Box */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.65rem', fontSize: '0.84rem' }}>
+        <div className="gn-readout" style={{ fontFamily: 'inherit', borderLeft: '4px solid var(--gn-red)', lineHeight: 1.6 }}>
+          <div style={{ fontWeight: 800, color: 'var(--gn-red)' }}>TOTAL ERROR (Cross-Entropy NLL)</div>
+          <div>
+            <code>{computed.details.map((d) => d.rowError.toFixed(3)).join(' + ')}</code> ={' '}
+            <strong className="gn-red" style={{ fontSize: '1.02rem' }}>{computed.totalError.toFixed(3)}</strong>
+          </div>
+          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+            Average error per row = <strong>{computed.avgError.toFixed(3)}</strong> · Mistakes at 50% cut:{' '}
+            <strong>{computed.mistakes} / {rows.length}</strong>
+          </div>
+        </div>
+
+        <div className="gn-readout" style={{ fontFamily: 'inherit', borderLeft: '4px solid var(--gn-green)', lineHeight: 1.6 }}>
+          <div style={{ fontWeight: 800, color: 'var(--gn-green)' }}>HOW WE UPDATE w (Next Step)</div>
+          <div>
+            <code>grad(w₀) = {computed.sumGrad0.toFixed(3)}</code> →{' '}
+            <strong className="gn-green">w₀_new = {w0.toFixed(2)} − {eta}·({computed.sumGrad0.toFixed(2)}) = {computed.nextW0.toFixed(3)}</strong>
+          </div>
+          <div>
+            <code>grad(w₁) = {computed.sumGrad1.toFixed(3)}</code> →{' '}
+            <strong className="gn-green">w₁_new = {w1.toFixed(2)} − {eta}·({computed.sumGrad1.toFixed(2)}) = {computed.nextW1.toFixed(3)}</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

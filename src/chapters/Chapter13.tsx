@@ -4,6 +4,7 @@ import { MathFormula } from '../components/Math';
 import {
   ContourLinesAndBoundaryLab,
   CrossEntropyAndGradientLab,
+  ErrorAndTrainingWalkthroughLab,
   IrlsNewtonStepperLab,
   MultiClassSoftmaxBoundaryLab,
 } from '../components/ch13/Ch13LogisticLabs';
@@ -11,7 +12,7 @@ import {
 const CH13_SECTIONS = [
   { id: 'ch13-model', short: '1. Model & Sigmoid' },
   { id: 'ch13-contours', short: '2. Contours & Boundary' },
-  { id: 'ch13-nll', short: '3. Cross-Entropy & Convexity' },
+  { id: 'ch13-nll', short: '3. Measuring & Calculating Error' },
   { id: 'ch13-irls', short: '4. Newton = IRLS' },
   { id: 'ch13-multi', short: '5. Multi-Class Softmax' },
   { id: 'ch13-traps', short: '6. Overfit & Curves' },
@@ -319,45 +320,106 @@ export function Chapter13() {
       <hr className="gn-divider" />
 
       {/* ═══════════════════════════════════════════════════════════
-          3. CROSS-ENTROPY LOSS, GRADIENT & STRICT CONVEXITY (Slides 7–8)
+          3. HOW WE MEASURE ERROR & HOW TO CALCULATE IT (Slides 7–8)
           ═══════════════════════════════════════════════════════════ */}
       <section id="ch13-nll" style={{ scrollMarginTop: 80 }}>
-        <h2 className="gn-section-heading">3. Cross-Entropy Loss (NLL), Gradient &amp; Strict Convexity (Slides 7–8)</h2>
+        <h2 className="gn-section-heading">3. How We Measure Error &amp; Calculate It Step by Step (Slides 7–8)</h2>
 
+        {/* A. WHY NOT mistake count or squared error? */}
         <div style={{ overflowX: 'auto', marginBottom: '0.85rem' }}>
           <table style={TBL}>
             <thead>
               <tr>
-                <th style={TH}>What you need (Slides 7–8)</th>
-                <th style={TH}>Plain-English meaning</th>
-                <th style={TH}>Formula (with <MathFormula tex="\mu_i = \sigma(\mathbf{w}^\top\mathbf{x}_i)" />)</th>
-                <th style={TH}>Exam note</th>
+                <th style={TH}>Way to measure error</th>
+                <th style={TH}>What it measures</th>
+                <th style={TH}>Works for training Logistic Reg?</th>
+                <th style={TH}>Why / Why not?</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td style={{ ...TD, fontWeight: 700 }} className="gn-red">Cross-Entropy Loss (NLL)</td>
-                <td style={TD}>If <MathFormula tex="y_i=1" /> pay <MathFormula tex="-\log\mu_i" />; if <MathFormula tex="y_i=0" /> pay <MathFormula tex="-\log(1-\mu_i)" /></td>
-                <td style={TD}><MathFormula tex="-\sum_{i=1}^N \bigl(y_i\log\mu_i + (1-y_i)\log(1-\mu_i)\bigr)" /></td>
-                <td style={{ ...TD, color: 'var(--amber)' }}>Punishes confident mistakes with ∞ penalty!</td>
+                <td style={{ ...TD, fontWeight: 700 }}>Count mistakes (0/1 error)</td>
+                <td style={TD}>1 if wrong class, 0 if right</td>
+                <td style={{ ...TD, fontWeight: 700 }} className="gn-red">NO (can&rsquo;t train with it)</td>
+                <td style={TD}>Flat staircase — slope is 0 almost everywhere, so Gradient Descent has no clue which way to move <MathFormula tex="\mathbf{w}" />!</td>
               </tr>
               <tr>
-                <td style={{ ...TD, fontWeight: 700 }} className="gn-blue">Gradient <MathFormula tex="\nabla_{\mathbf{w}}\text{NLL}" /></td>
-                <td style={TD}>Sum of <code>input × (predicted prob − true label)</code></td>
-                <td style={TD}><MathFormula tex="\mathbf{X}^\top(\boldsymbol{\mu} - \mathbf{y})" /></td>
-                <td style={{ ...TD, color: 'var(--amber)' }}>Looks <strong>identical</strong> to Linear Reg&rsquo;s <MathFormula tex="\mathbf{X}^\top(\hat{\mathbf{y}} - \mathbf{y})" />!</td>
+                <td style={{ ...TD, fontWeight: 700 }}>Squared error <MathFormula tex="(\mu - y)^2" /></td>
+                <td style={TD}>Squared gap between prob and 0/1</td>
+                <td style={{ ...TD, fontWeight: 700 }} className="gn-red">BAD CHOICE</td>
+                <td style={TD}>Becomes bumpy (non-convex) with Sigmoid, AND barely punishes being 99% confidently wrong (loss = only 0.98!).</td>
               </tr>
               <tr>
-                <td style={{ ...TD, fontWeight: 700 }} className="gn-green">Hessian <MathFormula tex="H" /></td>
-                <td style={TD}>Curvature matrix using each point&rsquo;s uncertainty weight <MathFormula tex="S_{ii} = \mu_i(1-\mu_i)" /></td>
-                <td style={TD}><MathFormula tex="H = \mathbf{X}^\top S \mathbf{X},\;\; S_{ii} = \mu_i(1-\mu_i)" /></td>
-                <td style={{ ...TD, color: 'var(--amber)' }}><strong>Positive Definite everywhere ⇔ Strictly Convex!</strong> (1 unique bottom!)</td>
+                <td style={{ ...TD, fontWeight: 800 }} className="gn-green">Cross-Entropy / Log-Loss (NLL)</td>
+                <td style={TD}><code>−ln(prob we gave the RIGHT answer)</code></td>
+                <td style={{ ...TD, fontWeight: 800 }} className="gn-green">YES — Standard!</td>
+                <td style={TD}>Smooth <strong>strictly convex bowl</strong> (1 unique minimum!), AND slams a 99%-confident wrong guess with <strong>4.61</strong> penalty!</td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <CrossEntropyAndGradientLab />
+        {/* B. The programmer's if/else translation of the scary formula */}
+        <div
+          className="gn-readout"
+          style={{
+            fontFamily: 'inherit',
+            borderLeft: '4px solid var(--gn-red)',
+            padding: '0.8rem 0.95rem',
+            lineHeight: 1.65,
+            fontSize: '0.92rem',
+            marginBottom: '0.85rem',
+          }}
+        >
+          <div style={{ fontSize: '0.78rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--gn-red)', marginBottom: '0.25rem' }}>
+            How to calculate Cross-Entropy error for ONE row (It&rsquo;s literally an if / else!)
+          </div>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.86rem', background: 'var(--bg-subtle)', padding: '0.5rem 0.65rem', borderRadius: 6, marginBottom: '0.4rem' }}>
+            <div><strong className="gn-green">if</strong> (true label y == 1) &nbsp;row_error = <strong>−ln( μ )</strong> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span style={{ color: 'var(--text-muted)' }}>// μ = prob of class 1 (want μ ≈ 1 → −ln(1) = 0)</span></div>
+            <div><strong className="gn-blue">if</strong> (true label y == 0) &nbsp;row_error = <strong>−ln( 1 − μ )</strong> &nbsp;<span style={{ color: 'var(--text-muted)' }}>// 1−μ = prob of class 0 (want μ ≈ 0 → −ln(1) = 0)</span></div>
+          </div>
+          <div>
+            <strong>Math packs that exact <code>if / else</code> onto 1 line</strong> (since <MathFormula tex="y" /> is only 0 or 1, one term always turns off!) and sums all <MathFormula tex="N" /> rows:
+          </div>
+          <div style={{ overflowX: 'auto', marginTop: '0.2rem' }}>
+            <MathFormula tex="\text{Total Error (NLL)} = \sum_{i=1}^N \Bigl[\,-y_i\ln(\mu_i) \;-\; (1 - y_i)\ln(1 - \mu_i)\,\Bigr]" display />
+          </div>
+        </div>
+
+        {/* C. LIVE STEP-BY-STEP CALCULATOR (3-STUDENT WORKED NUMBERS + APPLY STEP!) */}
+        <ErrorAndTrainingWalkthroughLab />
+
+        {/* D. VISUAL CURVE + GRADIENT & HESSIAN SUMMARY */}
+        <div style={{ marginTop: '0.85rem', marginBottom: '0.85rem' }}>
+          <CrossEntropyAndGradientLab />
+        </div>
+
+        <div style={{ overflowX: 'auto' }}>
+          <table style={TBL}>
+            <thead>
+              <tr>
+                <th style={TH}>Derivative needed to train (Slide 8)</th>
+                <th style={TH}>Plain-English calculation</th>
+                <th style={TH}>Matrix formula</th>
+                <th style={TH}>Exam note</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style={{ ...TD, fontWeight: 700 }} className="gn-blue">Gradient (Slope of Error)</td>
+                <td style={TD}>For each row: compute <code>(predicted prob μᵢ − true label yᵢ) × xᵢ</code>, then add all rows up!</td>
+                <td style={TD}><MathFormula tex="\nabla_{\mathbf{w}}\text{NLL} = \mathbf{X}^\top(\boldsymbol{\mu} - \mathbf{y})" /></td>
+                <td style={{ ...TD, color: 'var(--amber)' }}>Looks <strong>identical</strong> to Linear Reg&rsquo;s <MathFormula tex="\mathbf{X}^\top(\hat{\mathbf{y}} - \mathbf{y})" />!</td>
+              </tr>
+              <tr>
+                <td style={{ ...TD, fontWeight: 700 }} className="gn-green">Hessian (Curvature of Error)</td>
+                <td style={TD}>Weighted version of <MathFormula tex="\mathbf{X}^\top\mathbf{X}" /> where each row gets positive weight <MathFormula tex="S_{ii} = \mu_i(1-\mu_i)" /></td>
+                <td style={TD}><MathFormula tex="H = \mathbf{X}^\top S \mathbf{X},\;\; S_{ii} = \mu_i(1-\mu_i)" /></td>
+                <td style={{ ...TD, color: 'var(--amber)' }}><strong>Positive Definite everywhere ⇔ Strictly Convex!</strong> (No bad local traps!)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <hr className="gn-divider" />

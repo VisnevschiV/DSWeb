@@ -56,8 +56,16 @@ export interface JargonEntry {
   plain: string;
 }
 
+export interface SpotlightCard {
+  tone: 'blue' | 'green' | 'red' | 'purple' | 'amber';
+  tag: string;
+  headline: string;
+  detail: string;
+}
+
 export interface ChapterPedagogy {
   plainSummary?: string;
+  spotlights?: SpotlightCard[];
   storySteps?: string[];
   jargonDecoder?: JargonEntry[];
   teaches: string;
@@ -88,6 +96,12 @@ export interface ChapterPedagogy {
 export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
   1: {
     plainSummary: 'What Machine Learning actually is, the main types of problems (predicting a number vs. picking a category vs. finding groups), and the simplest building block of AI: one single neuron (the Perceptron).',
+    spotlights: [
+      { tone: 'blue', tag: 'Core Rule', headline: 'Perceptron = sign(w₀ + w₁x₁ + w₂x₂)', detail: 'Add up weighted inputs + bias. If score ≥ 0 output +1, else −1.' },
+      { tone: 'green', tag: 'Real Example · AND Gate', headline: 'w₀ = −2, w₁ = 1, w₂ = 1', detail: '(0,0)→−2 (−1), (0,1)→−1 (−1), (1,0)→−1 (−1), (1,1)→0 (+1) ✓!' },
+      { tone: 'red', tag: '#1 Exam Trap', headline: 'XOR CANNOT be solved by 1 Perceptron!', detail: 'Diagonals (0,0)/(1,1) vs (0,1)/(1,0) cross at (0.5,0.5) → needs a 2-layer MLP!' },
+      { tone: 'purple', tag: 'Don’t Confuse', headline: 'Logistic Regression = Classification', detail: 'Regression outputs a number (CHF); Classification outputs a category.' },
+    ],
     storySteps: [
       'See the map of ML: Regression (numbers) vs. Classification (labels) vs. Unsupervised (no labels).',
       'Learn how a Perceptron works: multiply inputs by weights, add a bias, check if ≥ 0.',
@@ -166,6 +180,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   2: {
     plainSummary: 'The math toolbox you actually use in this course — nothing extra. Measuring distances between points, flipping 2×2 matrices, finding where curves bottom out, and updating probabilities when new evidence arrives.',
+    spotlights: [
+      { tone: 'blue', tag: 'Distance Identity', headline: '‖x̂ − ŷ‖₂² = 2 · (1 − cos θ)', detail: 'After dividing vectors by their length, Squared L2 and Cosine give the EXACT same nearest neighbours!' },
+      { tone: 'green', tag: 'Real Example · Eigenvalues', headline: 'H = [[5, 2], [2, 5]] → λ = 3, 7', detail: 'Both λ > 0 ⇒ Positive Definite (strict bowl minimum & invertible!). Check: 3+7=10 (trace), 3×7=21 (det).' },
+      { tone: 'red', tag: '#1 Exam Trap', headline: 'One λ = 0 ⇒ NOT Invertible!', detail: 'Even if all λ ≥ 0 (PSD), a single 0 makes det(A) = 0. Fix: add +λI (like Ridge!).' },
+      { tone: 'purple', tag: 'Real Example · Bayes', headline: '5% sick, 90% TPR, 5% FPR → 48.6%', detail: 'P(sick | +) = (0.9×0.05) / (0.9×0.05 + 0.05×0.95) = 0.045/0.0925 ≈ 48.6%!' },
+    ],
     storySteps: [
       'Vectors & Distances: how computers measure “how far apart” two data points are (L1, L2, Cosine).',
       'Matrices & Eigenvalues: how to check if a matrix can be inverted and if a shape bends upward like a bowl.',
@@ -257,6 +277,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   3: {
     plainSummary: 'You have data points (x, y) and want to draw the best straight line through them to predict new y values. We measure how bad a line is using the squared gaps (residuals) and solve one formula to get the best weights.',
+    spotlights: [
+      { tone: 'blue', tag: '1-Shot Formula', headline: '(XᵀX) w = Xᵀy', detail: 'Add a left column of 1s for bias w₀, compute XᵀX & Xᵀy, solve by elimination (no ugly inverse!).' },
+      { tone: 'green', tag: 'Real Example · 3 Points', headline: '(1,2), (2,4), (3,5) → ŷ = 2/3 + 1.5x', detail: 'XᵀX=[[3,6],[6,14]], Xᵀy=[11,25]ᵀ → 2w₁=3 ⇒ w₁=1.5, w₀=2/3. Passes through (x̄=2, ȳ=11/3) ✓!' },
+      { tone: 'red', tag: '#1 Exam Trap', headline: 'One-Hot + Bias Column = Singular!', detail: '7 day columns sum to 1 = bias column → XᵀX NOT invertible! Always drop 1 baseline category.' },
+      { tone: 'purple', tag: 'Quick Fact', headline: 'SSE = MSE = ½-MSE → Same w*', detail: 'Scaling loss by 1/N or 1/(2N) never moves the minimum; k-NN costs O(N) memory & O(N) query.' },
+    ],
     storySteps: [
       'Draw a line ŷ = w₀ + w₁x and look at the red vertical gaps (errors) to the real points.',
       'Square those gaps and average them to get one score (MSE / half-MSE) to minimise.',
@@ -362,6 +388,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   4: {
     plainSummary: 'Plain linear regression can only draw straight lines. To fit curved data without throwing away our linear regression formula, we just add extra calculated columns to our table (like x² or “how close is this point to a landmark?”).',
+    spotlights: [
+      { tone: 'blue', tag: 'RBF Formula', headline: 'κ_RBF(x, c) = exp(−γ ‖x − c‖₂²)', detail: 'Always in (0, 1]. Remember: SQUARED distance (NO square root!), then ×(−γ), then e^(…).' },
+      { tone: 'green', tag: 'Real Example · RS1 Ex. 1c', headline: 'x=(1,1), c=(2,2), γ=½ → e⁻¹ ≈ 0.368', detail: '‖x−c‖² = (1−2)²+(1−2)² = 2 → exp(−0.5×2) = e⁻¹. Adding this 1 column drops MSE from 35.45 to 4.34!' },
+      { tone: 'red', tag: '#1 Exam Trap', headline: 'Big γ = Skinny Spikes (Overfits!)', detail: 'Tiny γ = wide flat hill (UNDERFITS — more data does NOT fix it!). Big γ = spiky needles (more data helps).' },
+      { tone: 'purple', tag: 'Kernel Trick', headline: 'O(D + log p) instead of O(Dᵖ)', detail: '(x·x′)² computes [x₁², x₂², √2·x₁x₂] dot product without building huge tables! Don’t forget √2!' },
+    ],
     storySteps: [
       'Polynomial Basis Expansion: add power columns (x², x³) to your table so straight-line math draws curves.',
       'See the catch: in many dimensions, power columns explode in count (curse of dimensionality).',
@@ -440,6 +472,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   5: {
     plainSummary: 'Getting 0 error on your training data is useless if your model bombs on new exam/test data. This chapter shows how to spot whether your model is too simple (underfitting) or memorising noise (overfitting), and what actually fixes each one.',
+    spotlights: [
+      { tone: 'red', tag: 'High Bias (Underfit)', headline: 'Train HIGH + Test HIGH (small gap)', detail: 'Model is too simple. MORE DATA WILL NOT HELP! Fix: add features, polynomial/RBF, or lower λ.' },
+      { tone: 'amber', tag: 'High Variance (Overfit)', headline: 'Train ≈ 0 + Test HIGH (big gap)', detail: 'Model memorised noise. Fix: collect MORE data, add Ridge/LASSO, drop noisy columns, or lower degree/γ.' },
+      { tone: 'green', tag: 'Real Example · Ex. 5.4', headline: '1 signal col + 99 noise cols → Train=0, Test explodes', detail: 'OLS uses the 99 noise columns to force Train MSE → 0 while destroying unseen test predictions.' },
+      { tone: 'blue', tag: 'Averaging Trick', headline: 'Averaging kills Variance, NOT Bias', detail: 'Averaging 5 wiggly degree-10 fits cancels noise into the true curve; averaging 5 straight lines stays straight!' },
+    ],
     storySteps: [
       'Understand the two ways models fail: High Bias (too simple) vs. High Variance (too wiggly / memorises noise).',
       'See how training on slightly different samples affects a straight line vs. a wiggly curve.',
@@ -458,6 +496,20 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
     appearsLater: 'Regularisation (Ch. 6), Validation (Ch. 7), Feature Selection (Ch. 8)',
     concretePreview: 'Tiny train error + big test error = Overfitting (get more data or regularise). Both errors huge = Underfitting (need a richer model).',
     pipelineStages: ['Evaluation', 'Generalisation'],
+    workedExample: {
+      title: 'Diagnose Two Models from Their Train vs. Validation MSE',
+      given: 'Model A (degree 1): Train MSE = 18.4, Val MSE = 19.1 (flat from 30% to 100% data). Model B (degree 9): Train MSE = 0.2, Val MSE = 24.5 (still dropping as data grows).',
+      find: 'Diagnose each model (High Bias vs. High Variance) and state whether collecting 5× more data helps each one.',
+      recognise: 'Compare BOTH the level of Train MSE AND the gap (Val − Train)!',
+      formulaTex: '\\text{Test Error} = \\text{Bias}^2 + \\text{Variance} + \\text{Noise}',
+      substituteTex: '\\text{Model A: Train}=18.4\\text{ (high)},\\; \\text{Gap}=0.7; \\qquad \\text{Model B: Train}=0.2\\text{ (tiny)},\\; \\text{Gap}=24.3',
+      calculateTex: '\\text{Model A} \\implies \\text{High Bias (Underfitting)}; \\qquad \\text{Model B} \\implies \\text{High Variance (Overfitting)}',
+      result: 'Model A = High Bias (more data does NOT help → increase degree/features). Model B = High Variance (more data DOES help, or add Ridge/LASSO / lower degree).',
+      interpret: 'Never waste money collecting more data for a High-Bias model that already fails on the training set!',
+      verify: 'High train error = Bias; tiny train + huge val gap = Variance ✓.',
+      examAnswerTex: '\\text{A: High Bias (more data useless; raise capacity).}\\quad \\text{B: High Variance (more data or regularisation helps).}',
+      examAnswerNote: 'Always cite BOTH training error level and train–val gap in your written justification!',
+    },
     decisionTable: [
       { ifYouSee: 'Low training error, high validation/test error', doThis: 'Diagnose OVERFITTING (High Variance) → add more data, regularise (Ridge/LASSO), drop features, or lower degree/γ.', watchOut: 'Adding MORE features or higher polynomial degree makes overfitting WORSE!' },
       { ifYouSee: 'Both training and validation errors are high & close', doThis: 'Diagnose UNDERFITTING (High Bias) → add useful features, basis expansion, or reduce regularisation λ.', watchOut: 'Collecting more training data alone will NOT fix high bias!' },
@@ -494,6 +546,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   6: {
     plainSummary: 'When linear regression overfits, its weights grow wildly huge to chase noise. Ridge and LASSO fix this by putting a “tax” on big weights — keeping the exact same straight-line formula, just stopping the weights from going crazy.',
+    spotlights: [
+      { tone: 'blue', tag: 'Ridge (L2) Closed Form', headline: 'w = (XᵀX + λI)⁻¹ Xᵀy', detail: 'Smooth circle tax (+λΣwᵢ²). Shrinks weights near 0 and ALWAYS makes the matrix invertible for λ > 0!' },
+      { tone: 'green', tag: 'LASSO (L1) Sparsity', headline: 'Pointy Diamond → EXACT Zeros!', detail: 'Tax (+λΣ|wᵢ|) hits corners on the axes, deleting junk columns automatically. No closed-form formula!' },
+      { tone: 'red', tag: '#1 Exam Trap', headline: 'Standardise X First — NEVER Tax w₀!', detail: 'Both Ridge & LASSO require (x − μ)/σ first (plain OLS does not). Centre y so w₀ = 0!' },
+      { tone: 'purple', tag: 'Real Exam Trick · RS2 4b', headline: 'Dual Ridge: Xᵀ(XXᵀ + λI_N)⁻¹ y', detail: 'When D = 10,000 features & N = 100 rows, inverting N×N is 1,000,000× faster than D×D!' },
+    ],
     storySteps: [
       'The problem: plain linear regression lets weights grow huge on noisy features.',
       'Prep step FIRST: standardise your feature columns so the tax treats every column fairly (never tax the bias w₀!).',
@@ -562,6 +620,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   7: {
     plainSummary: 'Models have settings you must pick yourself (like λ in Ridge, γ in RBF, or polynomial degree). You can’t pick them using training error (it always cheats and overfits) or the test set (that ruins your exam!). So you carve out a Validation set — or rotate slices with K-Fold Cross-Validation.',
+    spotlights: [
+      { tone: 'blue', tag: '3-Split Rule', headline: 'Train → w · Val → λ, γ · Test → 1× Only!', detail: 'Never pick λ using Training error (overfits!) or Test error (data leakage!).' },
+      { tone: 'green', tag: 'Real Example · 3-Fold CV', headline: 'Folds: 4.2, 3.0, 4.8 → CV = 4.0', detail: 'Just average the K held-out errors: (4.2 + 3.0 + 4.8)/3 = 4.0. Then RETRAIN on 100% Train+Val!' },
+      { tone: 'purple', tag: 'Real Example · Grid Search', headline: '4 values of C × 3 of γ × 5 folds = 60 fits', detail: 'Multiply (# options of each knob) × K folds (+ 1 final refit on all training data).' },
+      { tone: 'red', tag: '#1 Exam Trap', headline: 'LOOCV = K-Fold with K = N', detail: 'Trains N times on N−1 points (max data, slowest). Left of U-curve = tiny λ (overfit); Right = huge λ (underfit).' },
+    ],
     storySteps: [
       'Split your data cleanly: Train (learns weights w), Validation (picks settings like λ), Test (locked in a vault until the very end!).',
       'Read the U-shaped validation curve and pick the setting at the bottom of the U.',
@@ -626,6 +690,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   8: {
     plainSummary: 'Real tables have junk columns (pure noise) and duplicate columns (saying the same thing twice). Deleting them cuts overfitting, makes predictions faster, and makes the model easier to understand.',
+    spotlights: [
+      { tone: 'red', tag: '#1 Exam Trap · RS2 2.1', headline: 'Dropping Features NEVER Lowers Bias!', detail: 'It lowers VARIANCE, speeds up prediction, and improves interpretability — bias stays same or rises.' },
+      { tone: 'amber', tag: '#2 Exam Trap', headline: 'Correlation = 0 ⇏ Independent!', detail: 'Example: y = x² on x ∈ {−2,−1,0,1,2} has corr = 0 (blind!), while Mutual Info I(X,Y) > 0 catches it!' },
+      { tone: 'green', tag: 'Real Example · Stepwise Cost', headline: 'n = 10 cols: 55 fits vs. 1,024!', detail: 'Forward Stepwise tests n(n+1)/2 = 10×11/2 = 55 subsets instead of exhaustive 2¹⁰ = 1,024!' },
+      { tone: 'blue', tag: '3 Families', headline: 'Wrapper · Filter · Embedded', detail: 'Wrapper = Forward Stepwise; Filter = Mutual Info / Corr (fast); Embedded = LASSO (exact 0s).' },
+    ],
     storySteps: [
       'Why drop columns? Lower variance, faster predictions, cleaner explanation — NOT lower bias!',
       'Wrapper (Forward Stepwise): add one best column at a time by actually training models (accurate, slower: O(D²)).',
@@ -644,6 +714,20 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
     appearsLater: 'PCA dimensionality reduction contrast (Ch. 18)',
     concretePreview: 'For a parabola y = x², Pearson correlation is 0 (completely blind!), while Mutual Information catches the link right away.',
     pipelineStages: ['Features', 'Evaluation', 'Generalisation'],
+    workedExample: {
+      title: 'Compute Mutual Information I(X, Y) from a 2×2 Joint Table',
+      given: '4 training samples: (X=0, Y=0), (X=0, Y=0), (X=1, Y=1), (X=1, Y=1) — so Y always equals X! Use log base 2.',
+      find: 'Empirical probabilities p(x), p(y), p(x,y) and exact Mutual Information I(X, Y).',
+      recognise: 'Count fractions out of N = 4, plug into Σ p(x,y) log₂(p(x,y) / (p(x)p(y))), and skip 0-count cells!',
+      formulaTex: 'I(X,Y) = \\sum_{x,y} p(x,y)\\log_2\\frac{p(x,y)}{p(x)p(y)}',
+      substituteTex: 'p(X=0)=p(X=1)=\\tfrac{1}{2},\\; p(Y=0)=p(Y=1)=\\tfrac{1}{2},\\; p(0,0)=\\tfrac{1}{2},\\; p(1,1)=\\tfrac{1}{2}',
+      calculateTex: 'I(X,Y) = \\frac{1}{2}\\log_2\\frac{1/2}{(1/2)(1/2)} + \\frac{1}{2}\\log_2\\frac{1/2}{(1/2)(1/2)} = \\frac{1}{2}\\log_2(2) + \\frac{1}{2}\\log_2(2) = \\frac{1}{2} + \\frac{1}{2} = 1\\text{ bit}',
+      result: 'I(X, Y) = 1 bit (> 0, maximum dependence!). If X and Y were independent, every p(x,y) = 1/4 would give log₂(1) = 0 ⇒ I = 0.',
+      interpret: 'Knowing X completely determines Y — 1 full bit of information!',
+      verify: 'Always I(X, Y) ≥ 0; equals 0 iff X and Y are truly independent ✓.',
+      examAnswerTex: 'I(X,Y) = \\tfrac{1}{2}\\log_2(2) + \\tfrac{1}{2}\\log_2(2) = 1\\text{ bit}.',
+      examAnswerNote: 'If continuous X/Y are given, state first: “Discretise (bin) into buckets, count sample fractions, rank by I(X_j, Y), pick top-k via CV.”',
+    },
     decisionTable: [
       { ifYouSee: 'Why drop irrelevant features? (RS2 Ex. 2.1)', doThis: 'Reduces model VARIANCE, speeds up test prediction, improves interpretability.', watchOut: 'Dropping features does NOT reduce model bias (it can only keep or increase bias!).' },
       { ifYouSee: 'Feature selection vs. Dimensionality reduction (PCA)', doThis: 'Selection keeps a subset of ORIGINAL columns (interpretable); PCA builds new linear combinations.', watchOut: 'Forward stepwise is O(D²) greedy (not guaranteed globally optimal over all 2^D subsets).' },
@@ -680,6 +764,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   9: {
     plainSummary: 'You already observed some data (like measuring an object 3 times: 4, 5, 7). Maximum Likelihood Estimation simply asks: “Which hidden setting θ makes the data we actually saw the MOST plausible?”',
+    spotlights: [
+      { tone: 'green', tag: 'Real Example · (4, 5, 7)', headline: 'Gaussian → Mean 5.33 · Laplace → Median 5', detail: 'Gaussian noise turns NLL into Squared Error (OLS); Laplace turns NLL into Absolute Error (ignores outliers!).' },
+      { tone: 'blue', tag: 'Real Exam · RS1 Ex. 2b', headline: 'L ∝ θᵃ(1−θ)ᵇ ⇒ θ̂ = a / (a + b)', detail: 'Count table hits: θ₁ = 4/8, θ₂ = 6/8, θ₃ = 4/8. Always take ln so factors split into separate sums!' },
+      { tone: 'purple', tag: 'Real Exam · RS2 Ex. 3', headline: 'Rayleigh on (12, 24, 12) ⇒ σ̂ = 12', detail: 'Take ln → diff w.r.t. σ (NOT x!) → σ̂ = √(Σxᵢ² / 2n) = √(864 / 6) = √144 = 12!' },
+      { tone: 'red', tag: '#1 Exam Trap', headline: 'Likelihood ≠ Probability that θ is Right!', detail: 'Data is fixed, θ varies. Also: ŷ ± 1.96σ̂ is a PREDICTION interval for a new y (and σ̂²_ML divides by N!).' },
+    ],
     storySteps: [
       'Keep your data fixed and slide the bell curve (θ) until the product of heights at your data points peaks.',
       'Take the log (turns multiplying tiny numbers into easy addition — same exact winner!).',
@@ -756,6 +846,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   10: {
     plainSummary: 'Some loss landscapes have hills and traps where you can get stuck. A “convex” problem is shaped like ONE smooth bowl — so any bottom you find is guaranteed to be the single best bottom anywhere. Plus: how to rewrite ugly absolute values |·| into clean Linear Programs.',
+    spotlights: [
+      { tone: 'green', tag: 'Core Superpower', headline: 'Convex ⇒ Local Min = Global Min!', detail: 'No fake traps! Need STRICT convexity (or Hessian H ≻ 0 everywhere) to guarantee ONE unique winner.' },
+      { tone: 'blue', tag: 'Real Exam · RS1 Ex. 3c', headline: 'L1 uses N helpers ζᵢ · L∞ uses ONE ζ!', detail: 'Turn |wᵀxᵢ−yᵢ| ≤ ζ into TWO linear rules: +(wᵀxᵢ−yᵢ) ≤ ζ and −(wᵀxᵢ−yᵢ) ≤ ζ. Total vars: D+N (L1) vs D+1 (L∞).' },
+      { tone: 'red', tag: '#1 Exam Trap', headline: 'Equality h(x)=0 MUST Be Affine (Straight)!', detail: 'Also: ‖x‖₀ (p=0) is NOT convex (all p ≥ 1 norms are); and “not convex” does NOT mean “concave”!' },
+      { tone: 'purple', tag: 'Conventions', headline: 'Infeasible ⇒ v* = +∞ · Unbounded ⇒ −∞', detail: 'OLS & Ridge = Convex QP; Laplace L1 & Minimax L∞ = Linear Program (LP).' },
+    ],
     storySteps: [
       'Convex set (no dents: straight line between any two points stays inside) & Convex function (shaped like a bowl).',
       'Why it’s a superpower: Local bottom = Global bottom! (And strictly convex = only ONE unique winner.)',
@@ -840,6 +936,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   11: {
     plainSummary: 'When a model is too big or complicated to solve with one neat formula, you start with a random guess and walk downhill one step at a time until you reach the bottom of the loss bowl.',
+    spotlights: [
+      { tone: 'blue', tag: 'Core Update Rule', headline: 'x_new = x_old − η · f′(x_old)', detail: 'Always update parameter x (NEVER f(x)!). Subtract slope because gradient points UPHILL.' },
+      { tone: 'green', tag: 'Real Example · 1 GD Step', headline: 'f(x)=(4x−3)², x₀=2, η=0.01 → x₁=1.6', detail: 'Chain rule: f′(x)=2(4x−3)·4 = 32x−24 → f′(2)=40 → x₁ = 2 − 0.01(40) = 1.6 (loss drops 25 → 11.56!).' },
+      { tone: 'purple', tag: 'Newton Shortcut · RS2 4a', headline: 'w_new = w − H⁻¹∇f (1 step on bowls!)', detail: 'No learning rate η needed! Nails quadratics in 1 jump — but costs O(D³) and can jump to a MAX if f″ < 0.' },
+      { tone: 'red', tag: '#1 Exam Trap · RS2 1.4', headline: 'Fixed η Too Big ⇒ DIVERGES to ∞!', detail: 'Even on f(x)=½x²: η=3 turns x=1 → −2 → +4 → −8! Need η < 2/λ_max (or backtracking line search).' },
+    ],
     storySteps: [
       'Gradient Descent: check the slope, take a step downhill (x ← x − η·slope), repeat.',
       'Step size η: too small = painfully slow; too big = overshoots and explodes!',
@@ -919,6 +1021,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   12: {
     plainSummary: 'Now we switch from predicting numbers to picking categories (like Spam vs. Ham, or Zebra vs. Giraffe). Generative models learn a “profile” of what each class looks like, then use Bayes’ rule to ask: which class profile most likely produced this new point?',
+    spotlights: [
+      { tone: 'blue', tag: 'Plain Prior Formula', headline: 'Initial Prob (π̂_c) = Count N_c ÷ Total N', detail: 'Example: 60 out of 100 voters chose A → π̂_A = 60/100 = 0.60.' },
+      { tone: 'green', tag: 'Real Example · Missing Data', headline: '103 Yes, 54 No, 25 blank → 103 / 157', detail: 'Naïve Bayes SKIPS blanks at both train (don’t divide by 182!) and test time, and uses C·D params vs C·2ᴰ!' },
+      { tone: 'purple', tag: 'Hierarchy (RS2 Ex. 2.5)', headline: 'LDA & Gaussian NB ⊂ QDA', detail: 'QDA = own oval Σ_c (curved); LDA = 1 shared Σ (straight → Softmax/Sigmoid!); NB = upright diagonal Σ_c.' },
+      { tone: 'red', tag: '#1 Exam Trap · Slide 27', headline: 'Softmax: +c OK · ×10 NOT OK!', detail: 'Shift invariant (+c cancels), NOT scale invariant: [1,2,3]→[0.09,0.25,0.67] vs [10,20,30]→[0,0,1]!' },
+    ],
     storySteps: [
       'Generative vs. Discriminative: learn what each class looks like p(x|y) + how common it is π_c, then flip with Bayes’ rule.',
       'Naïve Bayes: treat every feature independently → easy mix of numbers & categories, tiny parameter count, skips missing values!',
@@ -987,6 +1095,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   13: {
     plainSummary: 'Instead of modelling what each class looks like (Ch. 12), Logistic Regression takes a direct shortcut: compute a simple linear score wᵀx and squash it into a probability between 0% and 100% using the S-shaped Sigmoid curve.',
+    spotlights: [
+      { tone: 'blue', tag: 'Contour & Cut Rule', headline: 'x·w = log(p₀ / (1 − p₀))', detail: 'At 50/50 cut (p₀=0.5), log(1)=0 ⇒ straight border x·w = 0! Parallel lines give 0.15, 0.30, …, 0.90.' },
+      { tone: 'green', tag: 'Real Example · Error (if/else)', headline: 'y=1 → −ln(μ) · y=0 → −ln(1−μ)', detail: 'Guess 0.99 when y=1 → tiny 0.01 loss; guess 0.01 when y=1 → huge 4.61 penalty! Strictly convex (H=XᵀSX ≻ 0).' },
+      { tone: 'purple', tag: 'Newton = IRLS', headline: 'w_{t+1} = (XᵀS_tX)⁻¹ XᵀS_t z_t', detail: 'Each Newton step is Weighted Least Squares with row weight S_ii = μᵢ(1−μᵢ) (peaks at 0.25 near 50%!).' },
+      { tone: 'red', tag: '#1 Exam Trap · Slide 14', headline: 'Linearly Separable ⇒ ‖w‖ → ∞!', detail: 'Without L2/L1 regularisation, weights explode on separable data. For curved borders: Basis Expansion (Ch. 4)!' },
+    ],
     storySteps: [
       'Take a linear score z = wᵀx and squash it into (0, 1) with Sigmoid σ(z) = 1 / (1 + e⁻ᶻ).',
       'Decision boundary: wherever z = 0, probability is 50/50 (a straight line!).',
@@ -1052,6 +1166,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   14: {
     plainSummary: 'Plain “accuracy” lies when classes are imbalanced (if 99% of emails aren’t fraud, guessing “not fraud” every time gets 99% accuracy while catching 0% of fraud!). This chapter gives you honest scorecards: Confusion Matrix, Precision, Recall, F1, ROC, and PR curves.',
+    spotlights: [
+      { tone: 'green', tag: 'Core Fractions', headline: 'TPR = TP/(TP+FN) · Prec = TP/(TP+FP)', detail: 'FPR = FP/(FP+TN) = 1 − Specificity. Fast F1 shortcut: 2TP / (2TP + FP + FN).' },
+      { tone: 'blue', tag: 'Real Example · OvO vs OvR', headline: 'C = 5 classes: 10 OvO vs. 5 OvR models', detail: 'OvO trains C(C−1)/2 models on 2/C of data (balanced); OvR trains C models on 100% of data (imbalanced).' },
+      { tone: 'purple', tag: 'Reading ROC (Slides 10–11)', headline: 'Higher & Top-Left = Better (AUC → 1)', detail: 'Dashed diagonal = random coin flip (AUC = 0.5). Below diagonal = backwards (flip Yes/No!).' },
+      { tone: 'red', tag: '#1 Exam Trap · Slide 12', headline: 'Rare Disease? Use PR, NOT ROC!', detail: '100 sick / 10,000 healthy: 500 false alarms still give FPR = 5% (ROC looks fine!), while Precision crashes to 15.3%!' },
+    ],
     storySteps: [
       'Read the 2×2 Confusion Matrix (True/False Positives & Negatives).',
       'Know the two sides of quality: Precision (“when I raise an alarm, how often is it real?”) vs. Recall (“how many real cases did I catch?”).',
@@ -1070,7 +1190,6 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
     appearsLater: 'Evaluating SVMs & Neural Networks (Ch. 15–16)',
     concretePreview: 'Lowering your alarm threshold catches more real cases (Recall ↑) but triggers more false alarms (Precision ↓).',
     pipelineStages: ['Evaluation'],
-    materialNote: 'Built from the confirmed UZH Lecture Notes TOC (Ch. 14, pp. 198–211) and RS2 Ex. 2.10 (ROC curve properties). Official Ch. 14 slides were not uploaded to the workspace.',
     workedExample: {
       title: 'Compute Precision, Recall, F1 & FPR from a Confusion Matrix',
       given: 'TP = 40, FP = 10, FN = 20, TN = 130 (200 patients tested).',
@@ -1118,6 +1237,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   15: {
     plainSummary: 'Lots of straight lines can separate two groups of dots. An SVM picks the safest line: the one that leaves the WIDEST empty street (margin) between the two classes, resting only on the few closest border points (“Support Vectors”).',
+    spotlights: [
+      { tone: 'green', tag: 'Street Width Formula', headline: 'Margin = 2 ÷ ‖w‖₂ (w ⊥ boundary)', detail: 'Maximising street width = minimising ½‖w‖₂² subject to yᵢ(wᵀxᵢ + w₀) ≥ 1.' },
+      { tone: 'blue', tag: 'Real Example · RS2 Ex. 5a', headline: '+1 at x₁=3, −1 at x₁=7 → cut x₁ = 5', detail: 'w = (−½, 0)ᵀ, w₀ = 5/2 ⇒ ‖w‖₂ = 0.5 ⇒ Street width = 2 / 0.5 = 4 units!' },
+      { tone: 'red', tag: '#1 Exam Trap · RS2 Ex. 5f', headline: 'Adding Features ⇒ ‖w_new‖₂ ≤ ‖w_old‖₂', detail: 'NEVER larger! You can always set new weights to 0 to keep the old margin — so optimal norm can only stay same or shrink.' },
+      { tone: 'purple', tag: 'Dual & Kernels', headline: 'αᵢ > 0 ONLY for Support Vectors', detail: 'Non-support points don’t affect the line at all! Replace xᵢᵀxⱼ with κ(xᵢ, xⱼ) for curved borders.' },
+    ],
     storySteps: [
       'Maximum Margin: make the street width 2 / ‖w‖₂ as wide as possible (= minimise ½‖w‖₂²).',
       'Support Vectors: ONLY the few points sitting right on the ±1 curbs actually hold up the boundary.',
@@ -1187,6 +1312,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   16: {
     plainSummary: 'Instead of hand-crafting features (like x² or RBF bumps), a Neural Network stacks simple layers of weighted sums + non-linear switches (like ReLU) so the network LEARNS its own features automatically via the chain rule (Backpropagation).',
+    spotlights: [
+      { tone: 'blue', tag: 'CNN Output Formula', headline: 'W_out = ⌊(W − K + 2P) / S⌋ + 1', detail: 'Example: 32×32 image, 5×5 filter, P=0, S=1 → (32−5)/1 + 1 = 28×28 feature map!' },
+      { tone: 'green', tag: 'Real Example · 1 Backprop Step', headline: 'x=2, w₁=1.5, w₂=2, y=5 → ∂L/∂w₁ = +4', detail: 'Forward: z=3 → ReLU=3 → ŷ=6. Backward: (ŷ−y)·w₂·ReLU′(3)·x = (6−5)·2·1·2 = +4!' },
+      { tone: 'red', tag: '#1 Exam Trap', headline: 'No Non-Linear Activation ⇒ 1 Linear Layer!', detail: 'W₂(W₁x) = (W₂W₁)x collapses! Also: Sigmoid max slope is 0.25 → vanishing gradients (use ReLU instead!).' },
+      { tone: 'purple', tag: 'Regularisation', headline: 'Turn Dropout OFF at Test Time!', detail: 'During training, randomly mute neurons; also use Early Stopping & Weight Decay (L2).' },
+    ],
     storySteps: [
       'Forward pass: multiply by weights, add bias, pass through a bendy activation (ReLU) so layers don’t collapse into one line.',
       'Backpropagation: walk backwards from the error using the chain rule to see how much each weight is to blame.',
@@ -1253,6 +1384,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   17: {
     plainSummary: 'Now there are NO labels y at all — just raw points. Clustering automatically sorts points into natural groups of similar neighbours.',
+    spotlights: [
+      { tone: 'blue', tag: 'Lloyd’s 2-Step Loop', headline: '1. Join nearest μ_k → 2. Move μ_k to mean', detail: 'Objective J = Σ‖xᵢ − μ_k‖₂² drops every step until nothing moves (converges to a LOCAL min!).' },
+      { tone: 'green', tag: 'Real Example · {1, 2, 8, 10}', headline: 'Start μ=2,4 → {1,2} & {8,10} → μ=1.5, 9', detail: 'Midpoint of 2 & 4 is 3 → groups {1,2} & {8,10} → means 1.5 & 9 → J = 0.5²+0.5²+1²+1² = 2.5!' },
+      { tone: 'red', tag: '#1 Exam Trap', headline: 'k-Means (NO labels) ≠ k-NN (HAS labels)!', detail: 'Also: NEVER pick K by just minimising J — J always hits 0 at K = N! Use the Elbow plot.' },
+      { tone: 'purple', tag: 'Weird Shapes (Rings)', headline: 'k-Means Fails ⇒ Use Spectral Clustering!', detail: 'k-Means only cuts straight Voronoi cells; Spectral uses graph Laplacian L = D − W eigenvectors.' },
+    ],
     storySteps: [
       'k-Means (Lloyd’s loop): (1) colour every point by its nearest centre, (2) move each centre to the average of its points, repeat.',
       'Watch k-Means’s limits: starting spots matter (non-convex!), and it can only cut space into straight-edged blobs.',
@@ -1320,6 +1457,12 @@ export const CHAPTER_PEDAGOGY: Record<number, ChapterPedagogy> = {
 
   18: {
     plainSummary: 'Got a table with 100 columns and want to compress it down to 2 or 10 columns without losing the big picture? PCA finds the directions where your data spreads out the most and projects everything onto those top few axes.',
+    spotlights: [
+      { tone: 'red', tag: 'Step 0 (Mandatory!)', headline: 'ALWAYS Centre Data First (x̃ = x − x̄)!', detail: 'Skip centring and PC1 just points from (0,0) toward the cloud’s mean instead of the true spread!' },
+      { tone: 'green', tag: 'Real Example · λ = (10, 6, 3, 1)', headline: 'Keep k=2 ⇒ 80% Variance · MSE = 4', detail: 'Kept = (10+6)/20 = 80%! Exact lost reconstruction MSE = sum of dropped eigenvalues = 3 + 1 = 4!' },
+      { tone: 'blue', tag: 'Two Views = 1 Answer', headline: 'Max Variance ⇔ Min Reconstruction Error', detail: 'By Pythagoras: Kept Spread + Lost Error = Constant! Compute fast via SVD: X̃ = UΣVᵀ (axes = V, λⱼ = σⱼ²/N).' },
+      { tone: 'purple', tag: 'Don’t Confuse', headline: 'PCA Ignores Labels y (Unsupervised)', detail: 'Unlike LDA (Ch. 12) or Feature Selection (Ch. 8), PCA builds new mixed axes without looking at y.' },
+    ],
     storySteps: [
       'Step 0 (Never skip!): centre every column (subtract its average so the cloud sits around 0).',
       'Find the best axis: the line where points spread out the MOST is the exact same line with the SMALLEST projection error!',

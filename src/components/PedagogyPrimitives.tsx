@@ -107,91 +107,133 @@ export function FormulaExplorer({
 }
 
 /* ══════════════════════════════════════════════════════════════════
-   2. WORKED EXAMPLE BOX (Full Explained vs. Compact Exam Answer)
+   2. WORKED EXAMPLE EXERCISE BOX (Problem -> Show Formulas -> Show Results)
    ══════════════════════════════════════════════════════════════════ */
 export function WorkedExampleBox({ example }: { example: WorkedExampleSpec }) {
+  // 0 = Exercise only (Given + Compute), 1 = Show Formulas, 2 = Show Results & Steps
+  const [stage, setStage] = useState<0 | 1 | 2>(0);
   const [compact, setCompact] = useState(false);
 
   return (
     <div className="gn-lab">
       <div className="gn-lab-head">
-        <span className="gn-lab-title">Worked Example · {example.title}</span>
+        <span className="gn-lab-title">Try It Yourself · {example.title}</span>
         <div className="gn-btn-row">
           <button
             type="button"
-            className={`gn-link-btn ${!compact ? 'active' : ''}`}
-            onClick={() => setCompact(false)}
+            className={`gn-link-btn ${stage >= 1 ? 'active' : ''}`}
+            onClick={() => setStage((s) => (s < 1 ? 1 : s))}
           >
-            Full Explained Solution
+            {stage >= 1 ? '✓ Formulas Shown' : '1. Show Formulas'}
           </button>
           <button
             type="button"
-            className={`gn-link-btn ${compact ? 'active' : ''}`}
-            onClick={() => setCompact(true)}
+            className={`gn-link-btn ${stage >= 2 ? 'active' : ''}`}
+            onClick={() => setStage(2)}
           >
-            Compact Exam Answer
+            {stage >= 2 ? '✓ Results Shown' : '2. Show Steps & Results'}
           </button>
+          {stage >= 2 && (
+            <button
+              type="button"
+              className={`gn-link-btn ${compact ? 'active' : ''}`}
+              onClick={() => setCompact((c) => !c)}
+            >
+              {compact ? 'Full Steps' : 'Compact Exam Answer'}
+            </button>
+          )}
+          {stage > 0 && (
+            <button
+              type="button"
+              className="gn-link-btn"
+              onClick={() => {
+                setStage(0);
+                setCompact(false);
+              }}
+            >
+              Hide / Retry
+            </button>
+          )}
         </div>
       </div>
 
-      {compact ? (
-        <div className="gn-matrix-block" style={{ borderLeftColor: 'var(--gn-green)' }}>
-          <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--gn-green)', textTransform: 'uppercase' }}>
-            Write this on your exam paper (no calculator)
-          </div>
-          <div style={{ overflowX: 'auto' }}>
-            <MathFormula tex={example.examAnswerTex} display />
-          </div>
-          <p className="gn-note" style={{ margin: 0, fontSize: '0.86rem' }}>
-            {example.examAnswerNote}
-          </p>
+      {/* Always visible: GIVEN + WHAT TO COMPUTE (Exercise prompt) */}
+      <div className="gn-matrix-block" style={{ marginBottom: stage > 0 ? '0.65rem' : 0 }}>
+        <div className="gn-matrix-line">
+          <span className="gn-matrix-tag gn-blue">GIVEN</span>
+          <div style={{ fontWeight: 600 }}>{example.given}</div>
         </div>
-      ) : (
-        <div className="gn-matrix-block">
+        <div className="gn-matrix-line">
+          <span className="gn-matrix-tag" style={{ color: 'var(--violet)' }}>COMPUTE</span>
+          <div style={{ fontWeight: 600 }}>{example.find}</div>
+        </div>
+      </div>
+
+      {stage === 0 && (
+        <p className="gn-note" style={{ margin: '0.45rem 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+          Work this out on scratch paper first — then click <strong>1. Show Formulas</strong> if you need a nudge, or <strong>2. Show Steps &amp; Results</strong> to check your answers.
+        </p>
+      )}
+
+      {/* Stage 1+: Formulas & Recognition */}
+      {stage >= 1 && (
+        <div className="gn-matrix-block" style={{ borderLeftColor: 'var(--gn-blue)', marginBottom: stage >= 2 ? '0.65rem' : 0 }}>
           <div className="gn-matrix-line">
-            <span className="gn-matrix-tag gn-blue">GIVEN</span>
-            <div>{example.given}</div>
-          </div>
-          <div className="gn-matrix-line">
-            <span className="gn-matrix-tag" style={{ color: 'var(--violet)' }}>FIND</span>
-            <div>{example.find}</div>
-          </div>
-          <div className="gn-matrix-line">
-            <span className="gn-matrix-tag" style={{ color: 'var(--amber)' }}>RECOGNISE</span>
+            <span className="gn-matrix-tag" style={{ color: 'var(--amber)' }}>HINT / TIP</span>
             <div>{example.recognise}</div>
           </div>
           <div className="gn-matrix-line">
-            <span className="gn-matrix-tag gn-blue">FORMULA</span>
-            <div><MathFormula tex={example.formulaTex} display /></div>
-          </div>
-          <div className="gn-matrix-line">
-            <span className="gn-matrix-tag">SUBSTITUTE</span>
-            <div><MathFormula tex={example.substituteTex} display /></div>
-          </div>
-          <div className="gn-matrix-line">
-            <span className="gn-matrix-tag">CALCULATE</span>
-            <div>
-              <MathFormula tex={example.calculateTex} display />
-              {example.calculateNote && (
-                <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
-                  {example.calculateNote}
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="gn-matrix-line">
-            <span className="gn-matrix-tag gn-green">RESULT</span>
-            <div className="gn-green"><strong>{example.result}</strong></div>
-          </div>
-          <div className="gn-matrix-line">
-            <span className="gn-matrix-tag">INTERPRET</span>
-            <div>{example.interpret}</div>
-          </div>
-          <div className="gn-matrix-line">
-            <span className="gn-matrix-tag gn-green">VERIFY</span>
-            <div>{example.verify}</div>
+            <span className="gn-matrix-tag gn-blue">FORMULAS</span>
+            <div style={{ overflowX: 'auto' }}><MathFormula tex={example.formulaTex} display /></div>
           </div>
         </div>
+      )}
+
+      {/* Stage 2: Full Steps & Results (or Compact Exam Answer) */}
+      {stage >= 2 && (
+        compact ? (
+          <div className="gn-matrix-block" style={{ borderLeftColor: 'var(--gn-green)' }}>
+            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--gn-green)', textTransform: 'uppercase' }}>
+              Write this on your exam paper (no calculator)
+            </div>
+            <div style={{ overflowX: 'auto' }}>
+              <MathFormula tex={example.examAnswerTex} display />
+            </div>
+            <p className="gn-note" style={{ margin: 0, fontSize: '0.86rem' }}>
+              {example.examAnswerNote}
+            </p>
+          </div>
+        ) : (
+          <div className="gn-matrix-block" style={{ borderLeftColor: 'var(--gn-green)' }}>
+            <div className="gn-matrix-line">
+              <span className="gn-matrix-tag">SUBSTITUTE</span>
+              <div style={{ overflowX: 'auto' }}><MathFormula tex={example.substituteTex} display /></div>
+            </div>
+            <div className="gn-matrix-line">
+              <span className="gn-matrix-tag">CALCULATE</span>
+              <div style={{ overflowX: 'auto' }}>
+                <MathFormula tex={example.calculateTex} display />
+                {example.calculateNote && (
+                  <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                    {example.calculateNote}
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="gn-matrix-line">
+              <span className="gn-matrix-tag gn-green">RESULT</span>
+              <div className="gn-green"><strong>{example.result}</strong></div>
+            </div>
+            <div className="gn-matrix-line">
+              <span className="gn-matrix-tag">INTERPRET</span>
+              <div>{example.interpret}</div>
+            </div>
+            <div className="gn-matrix-line">
+              <span className="gn-matrix-tag gn-green">VERIFY</span>
+              <div>{example.verify}</div>
+            </div>
+          </div>
+        )
       )}
     </div>
   );
@@ -505,6 +547,13 @@ export function GuidedExerciseList({
    Mode Switching (LEARN / REVISE / PRACTISE) + Exam Decision Table +
    Worked Example + End-of-Chapter Summary + 6-Level Exercises
    ══════════════════════════════════════════════════════════════════ */
+const SPOTLIGHT_STYLES = {
+  blue: { color: 'var(--gn-blue)', bg: 'var(--accent-soft)' },
+  green: { color: 'var(--gn-green)', bg: 'var(--gn-green-soft)' },
+  red: { color: 'var(--gn-red)', bg: 'var(--coral-soft)' },
+  purple: { color: 'var(--violet)', bg: 'var(--violet-soft)' },
+  amber: { color: 'var(--amber)', bg: 'var(--amber-soft)' },
+} as const;
 const SUPERVISED_PIPELINE = [
   'Data',
   'Features',
@@ -578,80 +627,89 @@ export function ChapterFrame({
           </div>
         </div>
 
-        {/* Step-by-step story roadmap so you never get lost */}
-        {meta.storySteps && meta.storySteps.length > 0 && (
+        {/* ── HIGH-VISIBILITY SPOTLIGHT CARDS: IMPORTANT NOTES & REAL EXAMPLES ── */}
+        {meta.spotlights && meta.spotlights.length > 0 && (
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
-              gap: '0.5rem',
-              marginBottom: '0.75rem',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))',
+              gap: '0.6rem',
+              marginBottom: '0.85rem',
             }}
           >
-            {meta.storySteps.map((step, idx) => (
-              <div
-                key={idx}
-                className="gn-readout"
-                style={{
-                  fontFamily: 'inherit',
-                  fontSize: '0.84rem',
-                  lineHeight: 1.45,
-                  borderLeft: '3px solid var(--gn-blue)',
-                  padding: '0.45rem 0.65rem',
-                }}
-              >
-                <span style={{ fontWeight: 800, color: 'var(--gn-blue)', marginRight: '0.35rem' }}>
-                  {idx + 1}.
-                </span>
-                {step}
-              </div>
-            ))}
+            {meta.spotlights.map((card) => {
+              const st = SPOTLIGHT_STYLES[card.tone];
+              return (
+                <div
+                  key={card.tag + card.headline}
+                  style={{
+                    padding: '0.62rem 0.78rem',
+                    borderRadius: 10,
+                    border: `1.6px solid ${st.color}`,
+                    background: st.bg,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.24rem',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: '0.7rem',
+                      fontWeight: 800,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.04em',
+                      color: st.color,
+                    }}
+                  >
+                    {card.tag}
+                  </span>
+                  <div style={{ fontSize: '0.98rem', fontWeight: 800, color: 'var(--text)', lineHeight: 1.3 }}>
+                    {card.headline}
+                  </div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.48 }}>
+                    {card.detail}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 
-        {/* Scary lecture words → Plain English translator */}
+        {/* Scary lecture words → Plain English translator (compact & scannable) */}
         {meta.jargonDecoder && meta.jargonDecoder.length > 0 && (
-          <div
+          <details
+            open={mode === 'learn'}
             style={{
-              padding: '0.6rem 0.75rem',
+              padding: '0.5rem 0.72rem',
               borderRadius: 8,
               background: 'var(--bg-subtle)',
               border: '1px solid var(--gn-rule)',
-              marginBottom: '0.75rem',
-              fontSize: '0.84rem',
+              marginBottom: '0.65rem',
+              fontSize: '0.83rem',
               lineHeight: 1.5,
             }}
           >
-            <div style={{ fontSize: '0.74rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--gn-green)', marginBottom: '0.35rem' }}>
-              Fancy word → What it actually means
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.35rem 0.9rem' }}>
+            <summary style={{ cursor: 'pointer', fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--gn-green)' }}>
+              Word Translator &amp; 4-Step Path (click to fold/unfold)
+            </summary>
+            <div style={{ marginTop: '0.45rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.35rem 0.9rem' }}>
               {meta.jargonDecoder.map((item) => (
                 <div key={item.term}>
                   <strong>{item.term}</strong> = {item.plain}
                 </div>
               ))}
             </div>
-          </div>
+            {meta.storySteps && meta.storySteps.length > 0 && (
+              <div style={{ marginTop: '0.5rem', paddingTop: '0.45rem', borderTop: '1px solid var(--gn-rule)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.35rem 0.8rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                {meta.storySteps.map((step, idx) => (
+                  <div key={idx}>
+                    <strong className="gn-blue">{idx + 1}.</strong> {step}
+                  </div>
+                ))}
+              </div>
+            )}
+          </details>
         )}
-
-        {/* Quick concrete example + why it matters */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '0.55rem',
-            fontSize: '0.84rem',
-            marginBottom: '0.6rem',
-          }}
-        >
-          <div className="gn-readout" style={{ fontFamily: 'inherit', lineHeight: 1.5 }}>
-            <strong className="gn-green">Quick example:</strong> {meta.concretePreview}
-          </div>
-          <div className="gn-readout" style={{ fontFamily: 'inherit', lineHeight: 1.5 }}>
-            <strong className="gn-blue">Why care for the exam:</strong> {meta.whyNeed}
-          </div>
-        </div>
 
         {/* Collapsible Pipeline & Color Legend so the top stays clean and uncluttered */}
         <details style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', borderTop: '1px solid var(--gn-rule)', paddingTop: '0.45rem' }}>
